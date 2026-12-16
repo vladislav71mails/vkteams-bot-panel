@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VK Teams Bot Panel</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --card: #1a2332;
+      --border: #2d3a4f;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --text: #e2e8f0;
+      --text-muted: #94a3b8;
+      --success: #22c55e;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px;
+    }
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 800px) {
+      .container { grid-template-columns: 1fr; }
+    }
+    .full-width {
+      grid-column: 1 / -1;
+    }
+    h1 {
+      grid-column: 1 / -1;
+      font-size: 1.6rem;
+      margin-bottom: 5px;
+    }
+    .subtitle {
+      grid-column: 1 / -1;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      margin-bottom: 15px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .card h2 {
+      font-size: 1.1rem;
+      margin-bottom: 15px;
+      color: var(--accent);
+    }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+    }
+    input, textarea {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      color: var(--text);
+      font-size: 0.95rem;
+      margin-bottom: 12px;
+      outline: none;
+    }
+    input:focus, textarea:focus {
+      border-color: var(--accent);
+    }
+    textarea { min-height: 110px; resize: vertical; }
+    .row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .row > * { flex: 1; margin-bottom: 0; }
+    @media (max-width: 800px) {
+      .row { flex-direction: column; }
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .toolbar button {
+      padding: 6px 10px;
+      font-size: 0.82rem;
+    }
+    button {
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-size: 0.95rem;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    button:hover { background: var(--accent-hover); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.secondary {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    button.secondary:hover { background: var(--border); }
+    button.danger { background: var(--danger); }
+    button.success { background: var(--success); }
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.85rem;
+      padding: 4px 10px;
+      border-radius: 20px;
+      background: var(--bg);
+    }
+    .status.online { color: var(--success); }
+    .status.offline { color: var(--text-muted); }
+    .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    #messages {
+      height: 420px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .msg {
+      background: var(--bg);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.9rem;
+      border-left: 3px solid var(--border);
+    }
+    .msg.incoming { border-left-color: var(--accent); }
+    .msg.outgoing { border-left-color: var(--success); }
+    .msg .meta {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .msg .text { white-space: pre-wrap; word-break: break-word; }
+    .msg .text a { color: #60a5fa; text-decoration: underline; }
+    .preview-box {
+      background: var(--bg);
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      font-size: 0.9rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .preview-box a { color: #60a5fa; text-decoration: underline; }
+    .chats-list {
+      max-height: 200px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .chat-item {
+      background: var(--bg);
+      padding: 8px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .chat-item:hover { background: var(--border); }
+    .chat-item .id {
+      font-family: monospace;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+    .log {
+      font-family: monospace;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      max-height: 120px;
+      overflow-y: auto;
+      background: var(--bg);
+      padding: 10px;
+      border-radius: 8px;
+    }
+    .hint {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: -8px;
+      margin-bottom: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🤖 VK Teams Bot Panel</h1>
+    <p class="subtitle">Отправка сообщений в ЛС, приём входящих и массовая рассылка с форматированием</p>
+
+    <div class="card">
+      <h2>⚙️ Настройки</h2>
+      <label>Токен бота</label>
+      <input type="password" id="token" placeholder="Вставь токен от MetaBot">
+
+      <label>API Base URL</label>
+      <input type="text" id="apiUrl" value="https://myteam.mail.ru/bot/v1">
+      <p class="hint">Для облака оставь как есть. Для on-premise — свой адрес.</p>
+
+      <div class="row">
+        <button id="btnSave">💾 Сохранить</button>
+        <button class="secondary" id="btnTest">Проверить соединение</button>
+      </div>
+      <div id="connStatus" class="status offline" style="margin-top:10px">
+        <span class="dot"></span> <span id="connText">Не подключено</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>✉️ Отправить сообщение в ЛС</h2>
+      <label>Chat ID / email / ник / stamp</label>
+      <input type="text" id="chatId" placeholder="user@scloud.ru или nick или stamp">
+
+      <label>Текст сообщения</label>
+      <div class="toolbar">
+        <button type="button" class="secondary" data-target="messageText" data-action="bold"><b>B</b> Жирный</button>
+        <button type="button" class="secondary" data-target="messageText" data-action="italic"><i>I</i> Курсив</button>
+        <button type="button" class="secondary" data-target="messageText" data-action="link">🔗 Ссылка</button>
+        <button type="button" class="secondary" data-target="messageText" data-action="template">📋 Шаблон опроса</button>
+      </div>
+      <textarea id="messageText" placeholder="Напиши сообщение..."></textarea>
+      <p class="hint">Синтаксис: **жирный**, *курсив*, [текст ссылки](https://example.com), `код`</p>
+
+      <label>Предпросмотр</label>
+      <div id="dmPreview" class="preview-box">Пусто</div>
+
+      <div class="row">
+        <button id="btnSend">Отправить</button>
+        <button class="secondary" id="btnClearText">Очистить</button>
+      </div>
+    </div>
+
+    <div class="card full-width">
+      <h2>📣 Массовая рассылка</h2>
+      <label>Список получателей (можно без домена — добавится автоматически, если нет @)</label>
+      <textarea id="broadcastList" placeholder="v.kolotilov&#10;d.terehov"></textarea>
+
+      <label>Текст рассылки</label>
+      <div class="toolbar">
+        <button type="button" class="secondary" data-target="broadcastText" data-action="bold"><b>B</b> Жирный</button>
+        <button type="button" class="secondary" data-target="broadcastText" data-action="italic"><i>I</i> Курсив</button>
+        <button type="button" class="secondary" data-target="broadcastText" data-action="link">🔗 Ссылка</button>
+        <button type="button" class="secondary" data-target="broadcastText" data-action="template">📋 Шаблон опроса</button>
+      </div>
+      <textarea id="broadcastText" placeholder="Напиши текст рассылки..."></textarea>
+      <p class="hint">Синтаксис: **жирный**, *курсив*, [текст ссылки](https://example.com), `код`</p>
+
+      <label>Предпросмотр рассылки</label>
+      <div id="broadcastPreview" class="preview-box">Пусто</div>
+
+      <div class="row">
+        <div>
+          <label>Домен по умолчанию</label>
+          <input type="text" id="broadcastDomain" value="@scloud.ru" placeholder="@scloud.ru">
+        </div>
+        <div>
+          <label>Задержка между сообщениями (мс)</label>
+          <input type="number" id="broadcastDelay" value="250" min="50" max="10000">
+        </div>
+        <div style="display:flex;align-items:flex-end;gap:10px;">
+          <button id="btnStartBroadcast" class="success" style="flex:1">▶ Запустить рассылку</button>
+          <button id="btnStopBroadcast" class="danger" disabled>⏹ Стоп</button>
+        </div>
+      </div>
+
+      <div id="broadcastProgress" class="hint" style="margin-top:6px;margin-bottom:0;">Готово к запуску</div>
+    </div>
+
+    <div class="card">
+      <h2>📥 Входящие сообщения</h2>
+      <div class="row" style="margin-bottom:15px">
+        <button id="btnPoll" class="success">▶ Запустить приём</button>
+        <button class="secondary" id="btnClearMsg">Очистить</button>
+      </div>
+      <div id="messages"></div>
+    </div>
+
+    <div class="card">
+      <h2>💬 Недавние чаты</h2>
+      <div class="chats-list" id="chatsList">
+        <div style="color:var(--text-muted);font-size:0.9rem">Появятся после получения сообщений</div>
+      </div>
+
+      <h2 style="margin-top:20px">📋 Лог</h2>
+      <div class="log" id="log"></div>
+    </div>
+  </div>
+
+  <script>
+    let lastEventId = 0;
+    let isPolling = false;
+    let isBroadcasting = false;
+    let stopBroadcastRequested = false;
+    const chats = new Map();
+
+    const SURVEY_TEMPLATE =
+      '#опрос\n' +
+      '📣 Уважаемые коллеги!\n\n' +
+      'Запускаем опрос по базе знаний за 4-й квартал.\n' +
+      'Внутри формы добавили короткую сводку того, что уже успели сделать по вашей прошлой обратной связи, а потом сам опрос.\n\n' +
+      '🔗 **Ссылка:** [Аналитика - База знаний Corp Portal](https://example.com)\n\n' +
+      '🕒 **Время прохождения:** ~5 минут\n\n' +
+      'Спасибо за вашу обратную связь 🤞';
+
+    function log(msg, type) {
+      type = type || 'info';
+      const el = document.getElementById('log');
+      const time = new Date().toLocaleTimeString();
+      let color = 'var(--text-muted)';
+      if (type === 'error') color = 'var(--danger)';
+      if (type === 'success') color = 'var(--success)';
+      el.innerHTML = '<div style="color:' + color + '">[' + time + '] ' + escapeHtml(msg) + '</div>' + el.innerHTML;
+    }
+
+    function getToken() {
+      return document.getElementById('token').value.trim();
+    }
+
+    function getApiUrl() {
+      return document.getElementById('apiUrl').value.trim().replace(/\/+$/, '');
+    }
+
+    function normalizeDomain(rawDomain) {
+      const cleaned = (rawDomain || '').trim().replace(/^@+/, '');
+      return cleaned ? '@' + cleaned : '';
+    }
+
+    function saveSettings() {
+      const normalizedDomain = normalizeDomain(document.getElementById('broadcastDomain').value);
+      if (normalizedDomain) {
+        document.getElementById('broadcastDomain').value = normalizedDomain;
+      }
+      localStorage.setItem('vkteams_token', getToken());
+      localStorage.setItem('vkteams_api', getApiUrl());
+      localStorage.setItem('vkteams_domain', normalizedDomain);
+      log('Настройки сохранены', 'success');
+    }
+
+    function loadSettings() {
+      const token = localStorage.getItem('vkteams_token');
+      const api = localStorage.getItem('vkteams_api');
+      const domain = localStorage.getItem('vkteams_domain');
+      if (token) document.getElementById('token').value = token;
+      if (api) document.getElementById('apiUrl').value = api;
+      if (domain) document.getElementById('broadcastDomain').value = domain;
+    }
+
+    // Парсер разметки: **bold**, *italic*, `code`, [label](url) -> { text, format }
+    function parseFormattedMessage(rawInput) {
+      const source = String(rawInput || '');
+      let plainText = '';
+      const rawStyles = [];
+
+      const tokenRegex = /(\[([^\[\]]+)\]\((https?:\/\/[^\s)]+)\)|\*\*([\s\S]+?)\*\*|`([^`\n]+)`|\*([^*\n]+)\*)/g;
+      let lastIndex = 0;
+      let match;
+
+      while ((match = tokenRegex.exec(source)) !== null) {
+        if (match.index > lastIndex) {
+          plainText += source.slice(lastIndex, match.index);
+        }
+
+        const offset = plainText.length;
+
+        if (match[2] && match[3]) {
+          const label = match[2];
+          const url = match[3];
+          plainText += label;
+          rawStyles.push({
+            type: 'link',
+            offset: offset,
+            length: label.length,
+            url: url
+          });
+        } else if (match[4]) {
+          const boldText = match[4];
+          plainText += boldText;
+          rawStyles.push({
+            type: 'bold',
+            offset: offset,
+            length: boldText.length
+          });
+        } else if (match[5]) {
+          const codeText = match[5];
+          plainText += codeText;
+          rawStyles.push({
+            type: 'inline_code',
+            offset: offset,
+            length: codeText.length
+          });
+        } else if (match[6]) {
+          const italicText = match[6];
+          plainText += italicText;
+          rawStyles.push({
+            type: 'italic',
+            offset: offset,
+            length: italicText.length
+          });
+        }
+
+        lastIndex = tokenRegex.lastIndex;
+      }
+
+      if (lastIndex < source.length) {
+        plainText += source.slice(lastIndex);
+      }
+
+      const format = {};
+      if (rawStyles.length > 0) {
+        for (let i = 0; i < rawStyles.length; i++) {
+          const st = rawStyles[i];
+          if (st.type === 'link') {
+            if (!format.link) format.link = [];
+            format.link.push({ offset: st.offset, length: st.length, url: st.url });
+          } else {
+            if (!format[st.type]) format[st.type] = [];
+            format[st.type].push({ offset: st.offset, length: st.length });
+          }
+        }
+      }
+
+      return {
+        text: plainText,
+        format: Object.keys(format).length > 0 ? format : null
+      };
+    }
+
+    function renderFormattedHtml(parsed) {
+      if (!parsed.text) {
+        return '<span style="color:var(--text-muted)">Пусто</span>';
+      }
+
+      const text = parsed.text;
+      const format = parsed.format || {};
+
+      const openTags = new Map();
+      const closeTags = new Map();
+
+      function pushTag(map, pos, tagHtml) {
+        if (!map.has(pos)) map.set(pos, []);
+        map.get(pos).push(tagHtml);
+      }
+
+      if (Array.isArray(format.bold)) {
+        format.bold.forEach(item => {
+          pushTag(openTags, item.offset, '<strong>');
+          pushTag(closeTags, item.offset + item.length, '</strong>');
+        });
+      }
+
+      if (Array.isArray(format.italic)) {
+        format.italic.forEach(item => {
+          pushTag(openTags, item.offset, '<em>');
+          pushTag(closeTags, item.offset + item.length, '</em>');
+        });
+      }
+
+      if (Array.isArray(format.inline_code)) {
+        format.inline_code.forEach(item => {
+          pushTag(openTags, item.offset, '<code>');
+          pushTag(closeTags, item.offset + item.length, '</code>');
+        });
+      }
+
+      if (Array.isArray(format.link)) {
+        format.link.forEach(item => {
+          const safeUrl = escapeHtml(item.url || '#');
+          pushTag(openTags, item.offset, '<a href="' + safeUrl + '" target="_blank" rel="noopener noreferrer">');
+          pushTag(closeTags, item.offset + item.length, '</a>');
+        });
+      }
+
+      let out = '';
+      for (let i = 0; i <= text.length; i++) {
+        if (closeTags.has(i)) {
+          out += closeTags.get(i).join('');
+        }
+        if (openTags.has(i)) {
+          out += openTags.get(i).join('');
+        }
+        if (i < text.length) {
+          out += escapeHtml(text[i]);
+        }
+      }
+
+      return out;
+    }
+
+    function updatePreviews() {
+      const dmParsed = parseFormattedMessage(document.getElementById('messageText').value);
+      document.getElementById('dmPreview').innerHTML = renderFormattedHtml(dmParsed);
+
+      const bcParsed = parseFormattedMessage(document.getElementById('broadcastText').value);
+      document.getElementById('broadcastPreview').innerHTML = renderFormattedHtml(bcParsed);
+    }
+
+    function applyToolbarAction(textareaId, action) {
+      const ta = document.getElementById(textareaId);
+      if (!ta) return;
+
+      if (action === 'template') {
+        ta.value = SURVEY_TEMPLATE;
+        updatePreviews();
+        ta.focus();
+        return;
+      }
+
+      const start = ta.selectionStart || 0;
+      const end = ta.selectionEnd || 0;
+      const selected = ta.value.slice(start, end);
+
+      let replacement = '';
+      if (action === 'bold') {
+        replacement = '**' + (selected || 'жирный текст') + '**';
+      } else if (action === 'italic') {
+        replacement = '*' + (selected || 'курсив') + '*';
+      } else if (action === 'link') {
+        replacement = '[' + (selected || 'текст ссылки') + '](https://example.com)';
+      }
+
+      ta.value = ta.value.slice(0, start) + replacement + ta.value.slice(end);
+      updatePreviews();
+      ta.focus();
+    }
+
+    async function apiRequest(method, params) {
+      params = params || {};
+      const token = getToken();
+      if (!token) throw new Error('Токен не указан');
+
+      const url = new URL('http://localhost:8765/api/' + method);
+      url.searchParams.set('token', token);
+
+      const apiUrl = getApiUrl();
+      if (apiUrl) {
+        url.searchParams.set('_apiBase', apiUrl);
+      }
+
+      for (const key in params) {
+        if (params[key] !== undefined && params[key] !== null && params[key] !== '') {
+          url.searchParams.set(key, params[key]);
+        }
+      }
+
+      const res = await fetch(url.toString(), { method: 'GET' });
+      const data = await res.json();
+
+      if (!data.ok) {
+        throw new Error(data.description || JSON.stringify(data));
+      }
+      return data;
+    }
+
+    async function testConnection() {
+      try {
+        const data = await apiRequest('self/get');
+        document.getElementById('connStatus').className = 'status online';
+        const name = data.nick || data.firstName || data.userId || 'OK';
+        document.getElementById('connText').textContent = 'Бот: ' + name;
+        log('Соединение успешно: ' + name, 'success');
+      } catch (e) {
+        document.getElementById('connStatus').className = 'status offline';
+        document.getElementById('connText').textContent = 'Ошибка';
+        log('Ошибка соединения: ' + e.message, 'error');
+      }
+    }
+
+    async function sendMessage() {
+      const chatId = document.getElementById('chatId').value.trim();
+      const rawText = document.getElementById('messageText').value.trim();
+
+      if (!chatId || !rawText) {
+        alert('Укажи Chat ID и текст сообщения');
+        return;
+      }
+
+      const parsed = parseFormattedMessage(rawText);
+      const payload = {
+        chatId: chatId,
+        text: parsed.text
+      };
+      if (parsed.format) {
+        payload.format = JSON.stringify(parsed.format);
+      }
+
+      const btn = document.getElementById('btnSend');
+      btn.disabled = true;
+      btn.textContent = 'Отправка...';
+
+      try {
+        const data = await apiRequest('messages/sendText', payload);
+        log('Отправлено в ' + chatId + ' (msgId: ' + data.msgId + ')', 'success');
+        addMessage({
+          direction: 'outgoing',
+          chatId: chatId,
+          text: parsed.text,
+          format: parsed.format,
+          time: new Date()
+        });
+        document.getElementById('messageText').value = '';
+        updatePreviews();
+      } catch (e) {
+        log('Ошибка отправки: ' + e.message, 'error');
+        alert('Ошибка: ' + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Отправить';
+      }
+    }
+
+    function applyDomainToRecipient(item, domain) {
+      if (!item || !domain) return item;
+      if (item.includes('@')) return item;
+      return item + domain;
+    }
+
+    function parseRecipients(raw, domain) {
+      return raw
+        .split(/[\n,;]+/)
+        .map(s => s.trim())
+        .filter(Boolean)
+        .map(item => applyDomainToRecipient(item, domain));
+    }
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    async function runBroadcast() {
+      if (isBroadcasting) return;
+
+      const domain = normalizeDomain(document.getElementById('broadcastDomain').value);
+      if (domain) {
+        document.getElementById('broadcastDomain').value = domain;
+      }
+
+      const recipients = parseRecipients(document.getElementById('broadcastList').value, domain);
+      const rawText = document.getElementById('broadcastText').value.trim();
+      const delay = Math.max(50, Number(document.getElementById('broadcastDelay').value) || 250);
+
+      if (recipients.length === 0 || !rawText) {
+        alert('Укажи хотя бы одного получателя и текст рассылки');
+        return;
+      }
+
+      const parsed = parseFormattedMessage(rawText);
+      const basePayload = {
+        text: parsed.text
+      };
+      if (parsed.format) {
+        basePayload.format = JSON.stringify(parsed.format);
+      }
+
+      isBroadcasting = true;
+      stopBroadcastRequested = false;
+
+      const btnStart = document.getElementById('btnStartBroadcast');
+      const btnStop = document.getElementById('btnStopBroadcast');
+      const progressEl = document.getElementById('broadcastProgress');
+
+      btnStart.disabled = true;
+      btnStop.disabled = false;
+
+      let sent = 0;
+      let failed = 0;
+
+      log('Старт рассылки: получателей ' + recipients.length + ', домен ' + (domain || 'нет') + ', пауза ' + delay + ' мс', 'info');
+
+      for (let i = 0; i < recipients.length; i++) {
+        if (stopBroadcastRequested) {
+          log('Рассылка остановлена пользователем', 'info');
+          break;
+        }
+
+        const target = recipients[i];
+        progressEl.textContent = 'Обработано ' + (i + 1) + ' из ' + recipients.length +
+          ' (успешно: ' + sent + ', ошибок: ' + failed + ') — ' + target;
+
+        try {
+          await apiRequest('messages/sendText', {
+            chatId: target,
+            text: basePayload.text,
+            format: basePayload.format
+          });
+          sent++;
+          addMessage({
+            direction: 'outgoing',
+            chatId: target,
+            text: parsed.text,
+            format: parsed.format,
+            time: new Date()
+          });
+        } catch (err) {
+          failed++;
+          log('Ошибка рассылки для ' + target + ': ' + err.message, 'error');
+        }
+
+        if (i < recipients.length - 1 && !stopBroadcastRequested) {
+          await sleep(delay);
+        }
+      }
+
+      isBroadcasting = false;
+      stopBroadcastRequested = false;
+      btnStart.disabled = false;
+      btnStop.disabled = true;
+      progressEl.textContent = 'Завершено. Успешно: ' + sent + ', ошибок: ' + failed + ' (всего: ' + recipients.length + ')';
+      log('Рассылка завершена: успешно ' + sent + ', ошибок ' + failed, failed ? 'error' : 'success');
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function addMessage(opts) {
+      const container = document.getElementById('messages');
+      const div = document.createElement('div');
+      div.className = 'msg ' + opts.direction;
+
+      const timeStr = opts.time.toLocaleTimeString();
+      const who = opts.direction === 'incoming'
+        ? (opts.from || opts.chatId)
+        : 'Я (бот)';
+
+      const bodyHtml = opts.format
+        ? renderFormattedHtml({ text: opts.text, format: opts.format })
+        : escapeHtml(opts.text);
+
+      div.innerHTML =
+        '<div class="meta">' + escapeHtml(who) + ' · ' + escapeHtml(opts.chatId) + ' · ' + timeStr + '</div>' +
+        '<div class="text">' + bodyHtml + '</div>';
+
+      container.prepend(div);
+
+      if (opts.chatId) {
+        chats.set(opts.chatId, {
+          title: opts.from || opts.chatId,
+          lastText: opts.text.slice(0, 40),
+          time: timeStr
+        });
+        renderChats();
+      }
+    }
+
+    function renderChats() {
+      const list = document.getElementById('chatsList');
+      if (chats.size === 0) {
+        list.innerHTML = '<div style="color:var(--text-muted);font-size:0.9rem">Появятся после получения сообщений</div>';
+        return;
+      }
+      list.innerHTML = '';
+
+      chats.forEach(function(info, id) {
+        const item = document.createElement('div');
+        item.className = 'chat-item';
+        item.onclick = function() {
+          document.getElementById('chatId').value = id;
+        };
+        item.innerHTML =
+          '<div><div>' + escapeHtml(info.title) + '</div>' +
+          '<div class="id">' + escapeHtml(id) + '</div></div>' +
+          '<div style="font-size:0.75rem;color:var(--text-muted)">' + info.time + '</div>';
+        list.appendChild(item);
+      });
+    }
+
+    function clearMessages() {
+      document.getElementById('messages').innerHTML = '';
+    }
+
+    async function pollOnce() {
+      const data = await apiRequest('events/get', {
+        lastEventId: lastEventId,
+        pollTime: 25
+      });
+
+      if (data.events && data.events.length) {
+        for (let i = 0; i < data.events.length; i++) {
+          const ev = data.events[i];
+          lastEventId = Math.max(lastEventId, ev.eventId || 0);
+
+          if (ev.type === 'newMessage' || ev.type === 'NEW_MESSAGE') {
+            const payload = ev.payload || ev;
+            const chatId = (payload.chat && payload.chat.chatId) ||
+                           (payload.from && payload.from.userId) ||
+                           payload.chatId || 'unknown';
+            const text = payload.text || (payload.message && payload.message.text) || '';
+            const from = (payload.from && (payload.from.firstName || payload.from.nick || payload.from.userId)) || 'unknown';
+
+            addMessage({
+              direction: 'incoming',
+              chatId: chatId,
+              text: text,
+              from: from,
+              time: new Date()
+            });
+            log('Входящее от ' + from + ' (' + chatId + ')');
+          }
+        }
+      }
+    }
+
+    async function startPolling() {
+      isPolling = true;
+      const btn = document.getElementById('btnPoll');
+      btn.textContent = '⏹ Остановить';
+      btn.className = 'danger';
+      log('Приём сообщений запущен');
+
+      while (isPolling) {
+        try {
+          await pollOnce();
+        } catch (e) {
+          if (!isPolling) break;
+          log('Ошибка polling: ' + e.message, 'error');
+          await new Promise(function(r) { setTimeout(r, 3000); });
+        }
+      }
+    }
+
+    function stopPolling() {
+      isPolling = false;
+      const btn = document.getElementById('btnPoll');
+      btn.textContent = '▶ Запустить приём';
+      btn.className = 'success';
+      log('Приём сообщений остановлен');
+    }
+
+    function togglePolling() {
+      if (isPolling) {
+        stopPolling();
+      } else {
+        startPolling();
+      }
+    }
+
+    document.getElementById('btnSave').addEventListener('click', saveSettings);
+    document.getElementById('btnTest').addEventListener('click', testConnection);
+    document.getElementById('btnSend').addEventListener('click', sendMessage);
+    document.getElementById('btnClearText').addEventListener('click', function() {
+      document.getElementById('messageText').value = '';
+      updatePreviews();
+    });
+    document.getElementById('btnStartBroadcast').addEventListener('click', runBroadcast);
+    document.getElementById('btnStopBroadcast').addEventListener('click', function() {
+      stopBroadcastRequested = true;
+    });
+    document.getElementById('btnPoll').addEventListener('click', togglePolling);
+    document.getElementById('btnClearMsg').addEventListener('click', clearMessages);
+
+    document.getElementById('messageText').addEventListener('input', updatePreviews);
+    document.getElementById('broadcastText').addEventListener('input', updatePreviews);
+
+    document.querySelectorAll('.toolbar button[data-action]').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        applyToolbarAction(btn.getAttribute('data-target'), btn.getAttribute('data-action'));
+      });
+    });
+
+    document.getElementById('messageText').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+        sendMessage();
+      }
+    });
+
+    loadSettings();
+    renderChats();
+    updatePreviews();
+  </script>
+</body>
+</html>
