@@ -1,113 +1,20 @@
-const http = require('http');
-const https = require('https');
-const fs = require('fs');
-const path = require('path');
-const { URL } = require('url');
-
-const PORT = 8765;
-const DEFAULT_API_BASE = 'https://myteam.mail.ru/bot/v1';
-
-function isValidApiBase(rawBase) {
-  if (!rawBase) return false;
-  try {
-    const parsed = new URL(rawBase);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
-  } catch (_) {
-    return false;
-  }
-}
-
-const server = http.createServer((req, res) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', '*');
-
-  if (req.method === 'OPTIONS') {
-    res.writeHead(204);
-    res.end();
-    return;
-  }
-
-  const parsedReqUrl = new URL(req.url, `http://localhost:${PORT}`);
-
-  if (parsedReqUrl.pathname.startsWith('/api/')) {
-    const apiMethod = parsedReqUrl.pathname.slice('/api/'.length).replace(/^\/+/, '');
-    const customApiBase = parsedReqUrl.searchParams.get('_apiBase');
-    const apiBase = isValidApiBase(customApiBase)
-      ? customApiBase.replace(/\/+$/, '')
-      : DEFAULT_API_BASE;
-
-    const forwardParams = new URLSearchParams(parsedReqUrl.searchParams);
-    forwardParams.delete('_apiBase');
-
-    const queryString = forwardParams.toString();
-    const targetUrl = `${apiBase}/${apiMethod}${queryString ? '?' + queryString : ''}`;
-
-    const client = targetUrl.startsWith('https://') ? https : http;
-
-    const apiReq = client.get(targetUrl, (apiRes) => {
-      let data = '';
-      apiRes.on('data', (chunk) => {
-        data += chunk;
-      });
-      apiRes.on('end', () => {
-        res.writeHead(apiRes.statusCode || 200, {
-          'Content-Type': 'application/json; charset=utf-8',
-          'Access-Control-Allow-Origin': '*'
-        });
-        res.end(data);
-      });
-    });
-
-    apiReq.setTimeout(35000, () => {
-      apiReq.destroy(new Error('Превышено время ожидания ответа от API (35s)'));
-    });
-
-    apiReq.on('error', (err) => {
-      res.writeHead(500, {
-        'Content-Type': 'application/json; charset=utf-8',
-        'Access-Control-Allow-Origin': '*'
-      });
-      res.end(JSON.stringify({ ok: false, description: err.message }));
-    });
-
-    return;
-  }
-
-  const reqPath = parsedReqUrl.pathname === '/' ? '/vkteams-bot-panel.html' : parsedReqUrl.pathname;
-  const safePath = path.normalize(reqPath).replace(/^(\.\.[/\\])+/, '');
-  const filePath = path.join(__dirname, safePath);
-
-  if (!filePath.startsWith(__dirname)) {
-    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('Доступ запрещён');
-    return;
-  }
-
-  fs.readFile(filePath, (err, data) => {
-    if (err) {
-      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end('Файл не найден: ' + safePath);
-      return;
-    }
-
-    const ext = path.extname(filePath).toLowerCase();
-    const mimeTypes = {
-      '.html': 'text/html; charset=utf-8',
-      '.js': 'application/javascript; charset=utf-8',
-      '.css': 'text/css; charset=utf-8',
-      '.json': 'application/json; charset=utf-8'
-    };
-
-    res.writeHead(200, { 'Content-Type': mimeTypes[ext] || 'text/plain; charset=utf-8' });
-    res.end(data);
-  });
+'use strict';
+const http=require('node:http'),https=require('node:https'),fs=require('node:fs'),path=require('node:path');
+const {URL}=require('node:url');
+const HOST=process.env.HOST||'127.0.0.1',PORT=Number(process.env.PORT||8765);
+const DEFAULT_API='https://myteam.mail.ru/bot/v1',FILE=path.join(__dirname,'config.local.json');
+const ALLOWED=new Set(['self/get','messages/sendText','events/get']);
+function validBase(s){try{const u=new URL(s);return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password;}catch{return false;}}
+function settings(){try{const x=JSON.parse(fs.readFileSync(FILE,'utf8'));return {token:String(x.token||''),apiBase:validBase(x.apiBase)?x.apiBase.replace(/\/+$/,''):DEFAULT_API,broadcastDomain:String(x.broadcastDomain||''),broadcastDelay:Math.min(10000,Math.max(50,Number(x.broadcastDelay)||250))};}catch{return {token:'',apiBase:DEFAULT_API,broadcastDomain:'',broadcastDelay:250};}}
+function send(res,status,data,type='application/json; charset=utf-8'){res.writeHead(status,{'Content-Type':type,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"});res.end(type.startsWith('application/json')?JSON.stringify(data):data);}
+function body(req){return new Promise((resolve,reject)=>{let raw='';req.on('data',c=>{raw+=c;if(raw.length>1048576){reject(Error('Слишком большой запрос'));req.destroy();}});req.on('end',()=>{try{resolve(raw?JSON.parse(raw):{});}catch{reject(Error('Некорректный JSON'));}});req.on('error',reject);});}
+function upstream(method,params,s){return new Promise((resolve,reject)=>{if(!s.token)return reject(Error('Сначала сохраните токен бота'));if(!ALLOWED.has(method))return reject(Error('Метод API не разрешён'));const u=new URL(s.apiBase+'/'+method);u.searchParams.set('token',s.token);Object.entries(params||{}).forEach(([k,v])=>{if(v!==undefined&&v!==null&&v!=='')u.searchParams.set(k,typeof v==='object'?JSON.stringify(v):String(v));});const transport=u.protocol==='https:'?https:http;const q=transport.get(u,{timeout:35000,headers:{Accept:'application/json'}},r=>{let raw='';r.setEncoding('utf8');r.on('data',c=>raw+=c);r.on('end',()=>{try{const data=JSON.parse(raw);if(r.statusCode<200||r.statusCode>=300)return reject(Error(data.description||'HTTP '+r.statusCode));resolve(data);}catch(e){reject(Error('Некорректный ответ API: '+e.message));}});});q.on('timeout',()=>q.destroy(Error('Тайм-аут API (35 секунд)')));q.on('error',reject);});}
+const server=http.createServer(async(req,res)=>{const u=new URL(req.url,'http://'+HOST+':'+PORT);
+if(req.method==='GET'&&u.pathname==='/api/config'){const s=settings();return send(res,200,{configured:!!s.token,apiBase:s.apiBase,broadcastDomain:s.broadcastDomain,broadcastDelay:s.broadcastDelay});}
+if(req.method==='POST'&&u.pathname==='/api/settings'){try{const b=await body(req),old=settings(),token=typeof b.token==='string'&&b.token.trim()?b.token.trim():old.token,apiBase=String(b.apiBase||old.apiBase).trim().replace(/\/+$/,'');if(!validBase(apiBase))return send(res,400,{ok:false,description:'Некорректный адрес API'});const next={token,apiBase,broadcastDomain:String(b.broadcastDomain||old.broadcastDomain),broadcastDelay:Math.min(10000,Math.max(50,Number(b.broadcastDelay)||old.broadcastDelay))};fs.writeFileSync(FILE,JSON.stringify(next,null,2)+'\n',{mode:0o600});try{fs.chmodSync(FILE,0o600);}catch{}return send(res,200,{ok:true,configured:!!token});}catch(e){return send(res,400,{ok:false,description:e.message});}}
+if(req.method==='POST'&&u.pathname==='/api/request'){try{const b=await body(req);return send(res,200,await upstream(String(b.method||''),b.params||{},settings()));}catch(e){return send(res,502,{ok:false,description:e.message});}}
+if(!['GET','HEAD'].includes(req.method))return send(res,405,{error:'Method not allowed'});
+let pathname=decodeURIComponent(u.pathname);if(pathname==='/')pathname='/vkteams-bot-panel.html';const file=path.resolve(__dirname,'.'+pathname);if(!file.startsWith(__dirname+path.sep))return send(res,403,'Доступ запрещён','text/plain; charset=utf-8');
+fs.readFile(file,(e,data)=>{if(e)return send(res,404,'Файл не найден','text/plain; charset=utf-8');const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml'}[path.extname(file)]||'application/octet-stream';send(res,200,req.method==='HEAD'?'':data,mime);});
 });
-
-server.listen(PORT, () => {
-  console.log('========================================');
-  console.log('  Прокси запущен!');
-  console.log('  Открой в браузере:');
-  console.log(`  http://localhost:${PORT}/vkteams-bot-panel.html`);
-  console.log('========================================');
-});
+server.listen(PORT,HOST,()=>console.log('\nVK Teams Bot Panel: http://'+HOST+':'+PORT+'\nЛокальные настройки: config.local.json (не коммитится)\n'));
