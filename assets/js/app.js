@@ -205,7 +205,7 @@ async function saveKnownChats(){try{await post('/api/chats',{chats:knownChats});
 async function saveShiftWorkspaces(){try{await post('/api/workspaces',{workspaces:shiftWorkspaces});}catch(e){log('Не удалось сохранить рабочие пространства: '+e.message,'error');}}
 async function saveAutomationTriggers(){try{await post('/api/triggers',{triggers:automationTriggers});}catch(e){log('Не удалось сохранить триггеры: '+e.message,'error');}}
 async function loadExtendedData(){
- try{const [c,w,t]=await Promise.all([fetch('/api/chats').then(r=>r.json()),fetch('/api/workspaces').then(r=>r.json()),fetch('/api/triggers').then(r=>r.json())]);const stored=Array.isArray(c.chats)?c.chats:[];knownChats=[...stored,...knownChats.filter(x=>!stored.some(y=>y.chatId===x.chatId))];extendedDataLoaded=true;shiftWorkspaces=Array.isArray(w.workspaces)?w.workspaces:[];automationTriggers=Array.isArray(t.triggers)?t.triggers:[];renderConversationList();renderWorkspaceUI();renderTriggerList();renderMacroSelect();}
+ try{const [c,w,t]=await Promise.all([fetch('/api/chats').then(r=>r.json()),fetch('/api/workspaces').then(r=>r.json()),fetch('/api/triggers').then(r=>r.json())]);const stored=Array.isArray(c.chats)?c.chats:[],merged=[...stored,...knownChats.filter(x=>!stored.some(y=>y.chatId===x.chatId))],hadLocalChats=merged.length>stored.length;knownChats=merged;extendedDataLoaded=true;shiftWorkspaces=Array.isArray(w.workspaces)?w.workspaces:[];automationTriggers=Array.isArray(t.triggers)?t.triggers:[];renderConversationList();if(hadLocalChats)saveKnownChats();renderWorkspaceUI();renderTriggerList();renderMacroSelect();}
  catch(e){log('Не удалось загрузить расширенные настройки: '+e.message,'error');}
 }
 function chatRecord(id){return knownChats.find(x=>x.chatId===id)||null;}
