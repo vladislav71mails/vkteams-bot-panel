@@ -6,8 +6,8 @@
   <p class="hint">Свободный диалог с генеративной AI-моделью потребует отдельного подключения. Настройки сценариев и таблиц работают локально.</p>
  </section>
  <section class="card wide bot-menu-config" id="privateMenuSettings">
-  <div class="section-head"><div><h2>Меню бота в личных сообщениях</h2><p>Кнопки, которые бот отправляет пользователю в ответ на первое сообщение, /start или запрос помощи.</p></div><button class="btn" id="btnPrivateMenuSave" type="button">Сохранить меню</button></div>
-  <div class="notice">Здесь можно полностью менять подписи кнопок и их действия. Пользователь нажимает кнопку в VK Teams — бот отправляет заданный ответ. Код и JSON редактировать не нужно.</div>
+  <div class="section-head"><div><h2>Меню бота в личных сообщениях</h2><p>Кнопки, которые бот отправляет в ЛС. Можно настроить ответ, ссылку, уведомление администратору и запись в таблицу.</p></div><button class="btn" id="btnPrivateMenuSave" type="button">Сохранить меню</button></div>
+  <div class="notice">Настройте действия кнопки в полях ниже. Ссылка отправляется сотруднику отдельным сообщением после callback-нажатия; уведомление и запись выполняются автоматически.</div>
   <div id="privateMenuList" class="private-menu-list"></div>
   <div class="actions"><button class="btn secondary small" id="btnPrivateMenuAdd" type="button">＋ Добавить кнопку</button><button class="btn secondary small" id="btnPrivateMenuReset" type="button">Восстановить стандартное меню</button></div>
  </section>\n <section class="card wide coordinator-config" id="botCapabilities">
@@ -21,7 +21,7 @@
   <div id="capabilityList" class="config-list"></div>
  </section>
  <section class="card wide coordinator-config" id="botProfiles">
-  <div class="section-head"><div><h2>Правила поведения по чатам и пользователям</h2><p>Отдельные приветствия, стиль и доступные возможности по чату, сотруднику, отделу или тегу.</p></div></div>
+  <div class="section-head"><div><h2>Правила поведения по чатам и пользователям</h2><p>Отдельные приветствия и меню для конкретного чата, сотрудника или отдела.</p></div></div>
   <div class="config-grid">
    <label>Название профиля<input id="profileName" placeholder="Например: Поддержка склада"></label>
    <label>Тип условия<select id="profileScope"><option value="chat">Chat ID</option><option value="user">VK Teams ID пользователя</option><option value="department">Отдел</option><option value="tag">Тег</option></select></label>
