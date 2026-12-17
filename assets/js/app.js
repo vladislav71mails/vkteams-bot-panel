@@ -260,8 +260,9 @@ async function hydrateProfile(chatId,userId,user){
  try{
   const d=await api('chats/getInfo',{chatId:id}),u={...user,...d},name=profileName(u),avatar=profileAvatar(u),record=chatRecord(chatId);
   if(record){if(name)record.title=name;if(avatar)record.avatarUrl=avatar;if(u.type)record.type=normalizedChatType(u.type);await saveKnownChats();}
-  const emp=employees.find(x=>x.chatId===chatId);
-  if(emp){if(u.firstName||u.first_name)emp.firstName=u.firstName||u.first_name;if(u.lastName||u.last_name)emp.surname=u.lastName||u.last_name;if(u.nick)emp.email=emp.email||u.nick;if(avatar)emp.avatarUrl=avatar;if(userId)emp.userId=userId;await saveEmployees();}
+  const emp=employees.find(x=>x.chatId===chatId),first=u.firstName||u.first_name||name.split(' ')[0]||'',last=u.lastName||u.last_name||name.split(' ').slice(1).join(' ');
+  if(emp){if(first)emp.firstName=first;if(last)emp.surname=last;if(u.nick)emp.email=emp.email||u.nick;if(avatar)emp.avatarUrl=avatar;if(userId)emp.userId=userId;await saveEmployees();}
+  else if(name){employees.push({id:'vk_'+id,chatId,userId:id,surname:last,firstName:first||name,patronymic:'',position:'',group:'',email:u.nick||'',notes:'',avatarUrl:avatar});await saveEmployees();}
   renderConversationList();if(activeChatId===chatId)renderThread();
  }catch(e){log('Не удалось обновить профиль VK Teams ('+id+'): '+e.message,'error');}
 }
@@ -338,7 +339,7 @@ async function poll(){
   if(record?.readEnabled===false){renderConversationList();continue;}
   const msg=p.message||p,textValue=String(msg.text||p.text||(msg.body&&msg.body.text)||'').trim();
   if(!textValue)continue;
-  const sender=profileName(user)||'Сотрудник',avatar=profileAvatar(user),userId=String(user.userId||user.user_id||user.id||'');
+  const senderName=profileName(user),sender=senderName||'Сотрудник',avatar=profileAvatar(user),userId=String(user.userId||user.user_id||user.id||'');
   if(record){record.lastMessage=textValue.slice(0,240);record.lastSender=sender;if(avatar)record.avatarUrl=avatar;if(record.type==='private'&&sender)record.title=sender;}
   const emp=record?.type==='private'?employees.find(x=>x.chatId===chatId):null;
   let profileChanged=false;
