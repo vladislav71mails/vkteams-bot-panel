@@ -4,12 +4,13 @@
   <div class="fields">
    <div><label for="triggerTitle">Название</label><input id="triggerTitle" placeholder="Например, Запросить помощь"></div>
    <div><label for="triggerEvent">Событие</label><select id="triggerEvent"><option value="message">Новое сообщение</option><option value="callback">Нажатие кнопки</option></select></div>
-   <div><label for="triggerChatId">Только из чата (необязательно)</label><input id="triggerChatId" placeholder="Chat ID или пусто — любой чат"></div>
+   <div><label for="triggerChatId">Только из чата (необязательно)</label><input id="triggerChatId" list="knownChatOptions" placeholder="Chat ID или пусто — любой чат"></div>
    <div id="triggerContainsWrap"><label for="triggerContains">Текст содержит (необязательно)</label><input id="triggerContains" placeholder="Например: нужна помощь"></div>
    <div id="triggerCallbackWrap" hidden><label for="triggerCallbackData">Код callback-кнопки</label><input id="triggerCallbackData" placeholder="Например: escalate_to_lead"></div>
-   <div><label for="triggerTargetChatId">Куда отправить ответ</label><input id="triggerTargetChatId" placeholder="Личный Chat ID или групповой чат"></div>
+   <div><label for="triggerTargetChatId">Куда отправить ответ</label><input id="triggerTargetChatId" list="knownChatOptions" placeholder="Личный Chat ID или групповой чат"></div>
    <div class="full"><label for="triggerMessage">Текст сообщения</label><textarea id="triggerMessage" rows="3" placeholder="Сообщение для личного или группового чата. Доступны {имя}, {фамилия}, {отдел}."></textarea></div>
   </div>
+  <datalist id="knownChatOptions"></datalist>
   <div class="actions"><button class="btn" id="btnTriggerSave" type="button">Сохранить триггер</button><span class="hint">Триггеры выполняются только для чатов, где включено чтение.</span></div>
  </section>
  <section class="card wide"><div class="head"><div class="iconbox"><svg class="icon"><use href="#inbox"/></svg></div><div><h2>Активные триггеры</h2><p>Можно временно отключать или удалять правила.</p></div></div><div id="triggerList" class="trigger-list"><div class="empty">Триггеров пока нет.</div></div></section>
