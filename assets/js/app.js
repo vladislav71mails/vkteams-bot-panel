@@ -482,6 +482,7 @@ function initExtendedFeatures(){
  const assistantInput=$('assistantInput');if(assistantInput)assistantInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();assistantSend();}});
  document.querySelectorAll('[data-assistant-action]').forEach(b=>b.onclick=()=>runAssistantAction(b.dataset.assistantAction));
  loadExtendedData().then(()=>{renderEmployeeSuggestions();renderConversationList();});
+ const storageRefresh=$('btnStorageRefresh');if(storageRefresh)storageRefresh.onclick=loadStorageStatus;
  const menuAdd=$('btnPrivateMenuAdd');if(menuAdd)menuAdd.onclick=addPrivateMenuItem;const menuSave=$('btnPrivateMenuSave');if(menuSave)menuSave.onclick=savePrivateMenu;const menuReset=$('btnPrivateMenuReset');if(menuReset)menuReset.onclick=()=>{if(!confirm('Восстановить стандартное меню?'))return;coordinatorConfig.privateMenu=defaultPrivateMenu.map(x=>({...x}));renderPrivateMenu();savePrivateMenu();};
  const capAdd=$('btnCapabilityAdd');if(capAdd)capAdd.onclick=addCoordinatorCapability;const profileAdd=$('btnProfileAdd');if(profileAdd)profileAdd.onclick=addCoordinatorProfile;const tableAdd=$('btnTableAdd');if(tableAdd)tableAdd.onclick=addCoordinatorTable;const ruleAdd=$('btnRuleAdd');if(ruleAdd)ruleAdd.onclick=addCoordinatorRule;const configSave=$('btnAssistantConfigSave');if(configSave)configSave.onclick=saveCoordinatorConfig;loadCoordinatorConfig();
 }
