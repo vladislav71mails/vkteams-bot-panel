@@ -1,0 +1,32 @@
+<section class="card wide" id="employeeDirectory">
+ <div class="head"><div class="iconbox"><svg class="icon"><use href="#users"/></svg></div><div><h2>Сотрудники и адресная книга</h2><p>Справочник получателей: должности, группы и поиск с учетом опечаток</p></div></div>
+ <div class="employee-tools">
+  <div><label for="employeeSearch">Поиск сотрудника</label><input id="employeeSearch" placeholder="Фамилия, имя, должность, группа или ID…"></div>
+  <div><label for="employeeGroupFilter">Группа / отдел</label><select id="employeeGroupFilter"><option value="">Все группы</option></select></div>
+  <div><label for="employeePositionFilter">Должность</label><select id="employeePositionFilter"><option value="">Все должности</option></select></div>
+ </div>
+ <div class="actions">
+  <button class="btn small" id="employeeAddBtn">+ Добавить сотрудника</button>
+  <button class="btn secondary small" id="employeeImportBtn">Импорт CSV</button>
+  <button class="btn secondary small" id="employeeExportBtn">Экспорт CSV</button>
+  <button class="btn secondary small" id="employeeSelectAllBtn">Выбрать результаты</button>
+  <button class="btn secondary small" id="employeeToBroadcastBtn">Добавить выбранных в рассылку</button>
+  <button class="btn secondary small" id="employeeClearSelectionBtn">Снять выбор</button>
+  <input id="employeeImportFile" type="file" accept=".csv,text/csv" hidden>
+ </div>
+ <div class="employee-count" id="employeeCount">Загрузка справочника…</div>
+ <div class="employee-list" id="employeeList"><div class="employee-empty">Загрузка…</div></div>
+ <div class="employee-form" id="employeeForm" hidden>
+  <input id="employeeId" type="hidden">
+  <div><label for="employeeSurname">Фамилия</label><input id="employeeSurname" placeholder="Необязательно"></div>
+  <div><label for="employeeFirstName">Имя</label><input id="employeeFirstName" placeholder="Необязательно"></div>
+  <div><label for="employeePatronymic">Отчество</label><input id="employeePatronymic" placeholder="Иванович"></div>
+  <div><label for="employeePosition">Должность</label><input id="employeePosition" list="employeePositionOptions" placeholder="Менеджер"><datalist id="employeePositionOptions"></datalist></div>
+  <div><label for="employeeGroup">Группа / отдел</label><input id="employeeGroup" list="employeeGroupOptions" placeholder="Отдел продаж"><datalist id="employeeGroupOptions"></datalist></div>
+  <div><label for="employeeChatId">VK Teams ID / Chat ID *</label><input id="employeeChatId" placeholder="user@example.com или ID"></div>
+  <div><label for="employeeEmail">Email / ник</label><input id="employeeEmail" placeholder="email или @nickname"></div>
+  <div class="full"><label for="employeeNotes">Заметка</label><input id="employeeNotes" placeholder="Необязательно"></div>
+  <div class="full actions"><button class="btn" id="employeeSaveBtn">Сохранить сотрудника</button><button class="btn secondary" id="employeeCancelBtn">Отмена</button></div>
+ </div>
+ <p class="notice">Поиск учитывает регистр, «ё/е», неполное ФИО, инициалы и небольшие опечатки. Данные справочника сохраняются локально на компьютере рядом с настройками панели и не отправляются в GitHub.</p>
+</section>

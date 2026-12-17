@@ -1,0 +1,23 @@
+<section class="messenger-shell">
+ <aside class="messenger-rail card">
+  <div class="messenger-rail-head"><div><h2>Диалоги</h2><p>Личные сообщения сотрудникам</p></div><button class="btn small" id="btnNewDialog" type="button">＋ Новый</button></div>
+  <label for="dmEmployeeSearch">Найти сотрудника</label>
+  <input id="dmEmployeeSearch" type="search" placeholder="ФИО, отдел, ник или VK Teams ID…">
+  <div id="employeeSearchResults" class="recipient-results" hidden></div>
+  <div class="conversation-filter"><input id="conversationSearch" type="search" placeholder="Поиск по диалогам…"></div>
+  <div id="dmConversations" class="conversation-list"><div class="empty">Диалоги появятся после начала переписки</div></div>
+  <div class="messenger-rail-foot"><button class="btn secondary small" id="btnMessengerPoll" type="button">▶ Включить входящие</button><span id="messengerPollStatus">Приём выключен</span></div>
+ </aside>
+ <section class="messenger-chat card">
+  <header class="chat-header"><div class="chat-avatar" id="activeChatAvatar">?</div><div class="chat-heading"><h2 id="activeChatName">Выберите диалог</h2><p id="activeChatMeta">Найдите сотрудника слева или выберите существующий чат</p></div><div class="chat-header-actions"><button class="btn secondary small" id="btnChatRefresh" type="button">Обновить</button></div></header>
+  <div id="threadMessages" class="thread-messages"><div class="thread-welcome"><strong>Рабочие диалоги</strong><span>Здесь будет сохраняться история сообщений и ответы сотрудников.</span></div></div>
+  <div class="composer">
+   <div class="macro-toolbar"><label for="messageMacro">Быстрые шаблоны</label><select id="messageMacro"><option value="">Выберите шаблон…</option></select><button class="btn secondary small" id="btnMacroInsert" type="button">Вставить</button><button class="btn secondary small" id="btnMacroManage" type="button">Настроить шаблоны</button></div>
+   <div class="toolbar"><button class="btn secondary" data-target="messageText" data-action="bold"><b>B</b> Жирный</button><button class="btn secondary" data-target="messageText" data-action="italic"><i>I</i> Курсив</button><button class="btn secondary" data-target="messageText" data-action="link">↗ Ссылка</button></div>
+   <textarea id="messageText" placeholder="Напишите сообщение сотруднику…"></textarea>
+   <div class="composer-bottom"><span class="hint">Ctrl + Enter — отправить. Шаблон можно изменить перед отправкой.</span><div class="actions"><button class="btn secondary" id="btnClearText" type="button">Очистить</button><button class="btn" id="btnSend" type="button">Отправить ↗</button></div></div>
+   <input id="chatId" type="hidden"><div id="dmKeyboard" class="keyboard-builder" hidden></div><div id="dmPreview" hidden></div>
+  </div>
+ </section>
+</section>
+<div class="modal-backdrop" id="macroModal" hidden><section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="macroModalTitle"><header><div><h2 id="macroModalTitle">Шаблоны сообщений</h2><p>Создавайте универсальные заготовки для повторяющихся ситуаций.</p></div><button class="employee-dialog-close" id="btnMacroClose" type="button" aria-label="Закрыть">×</button></header><div id="macroEditorList" class="macro-editor-list"></div><div class="macro-editor-add"><input id="newMacroTitle" placeholder="Название шаблона"><textarea id="newMacroText" rows="3" placeholder="Текст шаблона. Можно использовать {имя}, {фамилия}, {отдел}."></textarea><button class="btn secondary" id="btnMacroAdd" type="button">Добавить шаблон</button></div><footer><button class="btn secondary" id="btnMacroCancel" type="button">Закрыть</button><button class="btn" id="btnMacroSave" type="button">Сохранить шаблоны</button></footer></section></div>
