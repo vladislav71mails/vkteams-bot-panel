@@ -310,18 +310,28 @@ async function send(){
  }catch(e){log('Ошибка отправки: '+e.message,'error');alert(e.message);}finally{b.disabled=false;b.textContent='Отправить ↗';}
 }
 async function executeTriggers(kind,p,chatId,user){
- p=p.callbackQuery||p.callback_query||p;user=user||p.from||p.from_||p.user||{};
- const data=String(p.callbackData||p.callback_data||p.data||''),textValue=String((p.message||p).text||p.text||'').toLocaleLowerCase('ru'),sender=profileName(user)||'Сотрудник',employee=employees.find(x=>x.chatId===chatId||x.userId===user.userId||x.userId===user.user_id||x.userId===user.id)||{},chat=chatRecord(chatId);
- const firstName=employee.firstName||user.firstName||user.first_name||sender.split(' ')[0]||sender,lastName=employee.surname||user.lastName||user.last_name||sender.split(' ').slice(1).join(' '),department=employee.group||'',position=employee.position||'',buttonText=String(p.buttonText||p.button_text||p.text||data||'Кнопка');
- const matches=automationTriggers.filter(t=>t.enabled!==false&&t.event===kind&&(!t.chatId||t.chatId===chatId)&&(kind==='callback'?(data===('trigger:'+t.id)||data===t.callbackData||data===t.id):(!t.contains||textValue.includes(t.contains.toLocaleLowerCase('ru')))));
- let completed=0;
- if(kind==='callback'&&!matches.length)log('Нажата callback-кнопка без подходящего триггера: '+data+' · '+sender,'error');
- for(const t of matches){
-  const actionButton=String(p.buttonText||p.button_text||t.title||buttonText);const msg=String(t.message||'').replaceAll('{имя}',firstName).replaceAll('{фамилия}',lastName).replaceAll('{отдел}',department).replaceAll('{должность}',position).replaceAll('{сотрудник}',sender).replaceAll('{кнопка}',actionButton).replaceAll('{действие}',t.title).replaceAll('{чат}',chat?.title||chatId).replaceAll('{текст}',String((p.message||p).text||p.text||''));
-  try{await api('messages/sendText',{chatId:t.targetChatId,text:msg});completed++;log('Триггер выполнен: '+t.title+' · '+sender+' → '+t.targetChatId,'success');}
-  catch(e){log('Ошибка триггера «'+t.title+'»: '+e.message,'error');}
- }
- return completed;
+  const outer=p||{};p=outer.callbackQuery||outer.callback_query||outer;user=user||eventUser(outer)||p.from||p.from_||p.user||{};
+  const data=String(p.callbackData||p.callback_data||p.data||p.button?.callbackData||p.button?.callback_data||''),textValue=String((p.message||p).text||p.text||'').toLocaleLowerCase('ru'),sender=profileName(user)||'Сотрудник',employee=employees.find(x=>x.chatId===chatId||x.userId===user.userId||x.userId===user.user_id||x.userId===user.id)||{},chat=chatRecord(chatId);
+  const firstName=employee.firstName||user.firstName||user.first_name||sender.split(' ')[0]||sender,lastName=employee.surname||user.lastName||user.last_name||sender.split(' ').slice(1).join(' '),department=employee.group||'',position=employee.position||'',buttonText=String(p.buttonText||p.button_text||p.button?.text||p.text||data||'Кнопка');
+  const isMatch=t=>t&&t.event===kind&&(kind==='callback'?(data===('trigger:'+t.id)||data===t.callbackData||data===t.id):(!t.contains||textValue.includes(String(t.contains).toLocaleLowerCase('ru'))));
+  let candidates=automationTriggers.filter(isMatch);
+  // Refresh once: another open panel tab may have changed triggers after this tab loaded.
+  if(kind==='callback'&&!candidates.length){
+   try{const latest=await getJson('/api/triggers');if(Array.isArray(latest.triggers)){automationTriggers=latest.triggers;renderTriggerList();renderMacroSelect();candidates=automationTriggers.filter(isMatch);}}
+   catch(e){log('Не удалось обновить триггеры перед обработкой кнопки: '+e.message,'error');}
+  }
+  const matches=candidates.filter(t=>t.enabled!==false&&(!t.chatId||String(t.chatId)===String(chatId))&&String(t.targetChatId||'').trim());
+  let completed=0;
+  if(kind==='callback'&&!matches.length){
+   const byId=candidates[0],reason=!byId?'ID кнопки не найден среди callback-триггеров':byId.enabled===false?'найденный триггер выключен':byId.chatId&&String(byId.chatId)!==String(chatId)?'триггер ограничен другим исходным чатом':'у триггера не указан чат назначения';
+   log('Callback не выполнен: '+data+' · '+reason+' · '+sender,'error');
+  }
+  for(const t of matches){
+   const actionButton=String(p.buttonText||p.button_text||p.button?.text||t.title||buttonText);const msg=String(t.message||'').replaceAll('{имя}',firstName).replaceAll('{фамилия}',lastName).replaceAll('{отдел}',department).replaceAll('{должность}',position).replaceAll('{сотрудник}',sender).replaceAll('{кнопка}',actionButton).replaceAll('{действие}',t.title).replaceAll('{чат}',chat?.title||chatId).replaceAll('{текст}',String((p.message||p).text||p.text||''));
+   try{await api('messages/sendText',{chatId:t.targetChatId,text:msg});completed++;log('Триггер выполнен: '+t.title+' · '+sender+' → '+t.targetChatId,'success');}
+   catch(e){log('Ошибка триггера «'+t.title+'»: '+e.message,'error');}
+  }
+  return completed;
 }
 async function respondAssistantInChat(chatId,textValue){
  const q=String(textValue||'').toLocaleLowerCase('ru'),count=knownChats.length,groups=knownChats.filter(c=>c.type==='group').length,channels=knownChats.filter(c=>c.type==='channel').length;
