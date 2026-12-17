@@ -185,7 +185,7 @@ function normalizedChatType(v){const x=String(v||'').toLowerCase();if(x.includes
 function eventPayload(e){return e&&e.payload&&typeof e.payload==='object'?e.payload:e||{};}
 function eventChat(p){return p.chat||p.conversation||p.chatInfo||p.message?.chat||p.callbackQuery?.message?.chat||p.callback_query?.message?.chat||{};}
 function eventChatId(p){const c=eventChat(p),u=eventUser(p);return String(c.chatId||c.chat_id||c.id||p.chatId||p.chat_id||p.conversationId||u.userId||u.user_id||u.id||'').trim();}
-function eventUser(p){return p.from||p.from_||p.fromUser||p.user||p.sender||p.from_user||p.callbackQuery?.from||p.callback_query?.from||{};}
+function eventUser(p){return p.from||p.from_||p.fromUser||p.user||p.sender||p.from_user||p.message?.from||p.message?.from_||p.callbackQuery?.from||p.callback_query?.from||{};}
 function profileAvatar(u){const a=u.avatarUrl||u.avatar_url||u.avatar||u.photoUrl||u.photo_url||u.photo||u.picture||'';if(typeof a==='string'&&/^https?:\/\//i.test(a))return a; if(a&&typeof a==='object'){const v=a.url||a.href||a.src||'';if(/^https?:\/\//i.test(v))return v;}return '';}
 function profileName(u){return [u.firstName||u.first_name,u.lastName||u.last_name].filter(Boolean).join(' ').trim()||u.name||u.fullName||u.full_name||u.nick||u.username||u.userId||u.user_id||'';}
 function ensureChat(p,eventType){
@@ -335,10 +335,9 @@ async function poll(){
   lastEventId=Math.max(lastEventId,Number(e.eventId)||0);const p=eventPayload(e),type=String(e.type||'').toLowerCase(),chatId=eventChatId(p),user=eventUser(p);
   const isMessage=type==='newmessage'||type==='new_message',isCallback=type==='callbackquery'||type==='callback_query';
   const info=ensureChat(p,e.type||'');
-  if(info&&info.userId&&!info.sender)info.sender=profileName(user);
-  if(info&&info.item.type==='private'&&(!info.item.avatarUrl||!user.firstName&&!user.first_name))hydrateProfile(info.item.chatId,info.userId||info.item.chatId,user);
   if(!chatId)continue;
   const record=chatRecord(chatId);
+  if(record?.readEnabled!==false&&info&&info.item.type==='private'&&(!info.item.avatarUrl||!user.firstName&&!user.first_name))hydrateProfile(info.item.chatId,info.userId||info.item.chatId,user);
   if(isCallback){
    if(record?.readEnabled!==false)await processCallbackEvent(e,p,chatId,user);else{const queryId=String(p.queryId||p.query_id||'');if(queryId)try{await api('messages/answerCallbackQuery',{queryId,text:'Чтение и действия в этом чате отключены'});}catch(err){log('Не удалось подтвердить callback: '+err.message,'error');}}
    renderConversationList();continue;
