@@ -8,6 +8,7 @@ on:
       - 'electron-main.cjs'
       - 'package.json'
       - 'package-lock.json'
+      - 'README.md'
       - 'vkteams-bot-panel.html'
       - 'views/**'
       - 'assets/**'
