@@ -7,3 +7,6 @@ employees.local.json
 node_modules/
 npm-debug.log*
 .DS_Store
+
+conversations.local.json
+macros.local.json
