@@ -465,7 +465,8 @@ function initExtendedFeatures(){
  const menuAdd=$('btnPrivateMenuAdd');if(menuAdd)menuAdd.onclick=addPrivateMenuItem;const menuSave=$('btnPrivateMenuSave');if(menuSave)menuSave.onclick=savePrivateMenu;const menuReset=$('btnPrivateMenuReset');if(menuReset)menuReset.onclick=()=>{if(!confirm('Восстановить стандартное меню?'))return;coordinatorConfig.privateMenu=defaultPrivateMenu.map(x=>({...x}));renderPrivateMenu();};
  const capAdd=$('btnCapabilityAdd');if(capAdd)capAdd.onclick=addCoordinatorCapability;const profileAdd=$('btnProfileAdd');if(profileAdd)profileAdd.onclick=addCoordinatorProfile;const tableAdd=$('btnTableAdd');if(tableAdd)tableAdd.onclick=addCoordinatorTable;const ruleAdd=$('btnRuleAdd');if(ruleAdd)ruleAdd.onclick=addCoordinatorRule;const configSave=$('btnAssistantConfigSave');if(configSave)configSave.onclick=saveCoordinatorConfig;loadCoordinatorConfig();
 }
-let coordinatorConfig={capabilities:[],profiles:[],rules:[],privateMenu:[]},coordinatorTables=[];\nconst defaultPrivateMenu=[{id:'help',label:'Возможности',action:'help',response:'Я могу показывать доступные команды, помогать с чатами и выполнять настроенные действия.'},{id:'chats',label:'Мои чаты',action:'chats',response:'Откройте список диалогов в панели.'},{id:'status',label:'Статус бота',action:'status',response:'Бот на связи и готов принимать сообщения.'}];
+let coordinatorConfig={capabilities:[],profiles:[],rules:[],privateMenu:[]},coordinatorTables=[];
+const defaultPrivateMenu=[{id:'help',label:'Возможности',action:'help',response:'Я могу показывать доступные команды, помогать с чатами и выполнять настроенные действия.'},{id:'chats',label:'Мои чаты',action:'chats',response:'Откройте список диалогов в панели.'},{id:'status',label:'Статус бота',action:'status',response:'Бот на связи и готов принимать сообщения.'}];
 
 function renderPrivateMenu(){
  const root=$('privateMenuList');if(!root)return;root.innerHTML='';
