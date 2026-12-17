@@ -76,7 +76,7 @@ $('btnSave').onclick=save;$('btnTest').onclick=test;$('btnSend').onclick=send;$(
 document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>toolbar(b.dataset.target,b.dataset.action));['messageText','broadcastText'].forEach(id=>$(id).addEventListener('input',previews));$('messageText').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))send();});renderKeyboardBuilder('dmKeyboard',dmKeyboardRows);renderKeyboardBuilder('broadcastKeyboard',broadcastKeyboardRows);loadConfig();previews();renderChats();
 
 /* Application navigation */
-const viewMeta={messages:['Личные сообщения','Отправка сообщений и управление диалогами'],broadcast:['Массовые рассылки','Управление получателями и отправкой сообщений'],directory:['Справочник сотрудников','Единая адресная книга и быстрый поиск получателей'],activity:['Журнал и чаты','Входящие события, недавние диалоги и журнал операций'],settings:['Настройки подключения','Конфигурация Bot API и параметры отправки']};
+const viewMeta={messages:['Личные сообщения','Отправка сообщений и управление диалогами'],workspaces:['Рабочие пространства смен','Состав смены, связанные чаты и задачи'],automation:['Триггеры и макросы','Автоматизация сообщений и кнопок'],assistant:['Помощник панели','Команды и быстрые действия'],broadcast:['Массовые рассылки','Управление получателями и отправкой сообщений'],directory:['Справочник сотрудников','Единая адресная книга и быстрый поиск получателей'],activity:['Журнал и чаты','Входящие события, недавние диалоги и журнал операций'],settings:['Настройки подключения','Конфигурация Bot API и параметры отправки']};
 function activateView(name){if(!viewMeta[name])return;document.querySelectorAll('.view-panel').forEach(x=>x.classList.toggle('active',x.id==='view-'+name));document.querySelectorAll('.nav-item[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===name));$('pageTitle').textContent=viewMeta[name][0];$('pageSubtitle').textContent=viewMeta[name][1];$('appSidebar').classList.remove('open');$('sidebarBackdrop').classList.remove('open');}
 document.querySelectorAll('.nav-item[data-view]').forEach(b=>b.addEventListener('click',()=>activateView(b.dataset.view)));
 $('mobileMenu').addEventListener('click',()=>{$('appSidebar').classList.toggle('open');$('sidebarBackdrop').classList.toggle('open');});
@@ -183,7 +183,7 @@ async function loadConfig(){
 let knownChats=[],shiftWorkspaces=[],automationTriggers=[],workspaceSelection=new Set(),selectedMacroButtons=[],selectedMacroId='',profileLookups=new Set();
 function normalizedChatType(v){const x=String(v||'').toLowerCase();if(x.includes('channel'))return 'channel';if(x.includes('group')||x.includes('chat'))return 'group';if(x.includes('private')||x.includes('direct')||x.includes('user'))return 'private';return 'unknown';}
 function eventPayload(e){return e&&e.payload&&typeof e.payload==='object'?e.payload:e||{};}
-function eventChat(p){return p.chat||p.conversation||p.chatInfo||{};}
+function eventChat(p){return p.chat||p.conversation||p.chatInfo||p.message?.chat||p.callbackQuery?.message?.chat||p.callback_query?.message?.chat||{};}
 function eventChatId(p){const c=eventChat(p),u=eventUser(p);return String(c.chatId||c.chat_id||c.id||p.chatId||p.chat_id||p.conversationId||u.userId||u.user_id||u.id||'').trim();}
 function eventUser(p){return p.from||p.fromUser||p.user||p.sender||p.from_user||{};}
 function profileAvatar(u){const a=u.avatarUrl||u.avatar_url||u.avatar||u.photoUrl||u.photo_url||u.photo||u.picture||'';if(typeof a==='string'&&/^https?:\/\//i.test(a))return a; if(a&&typeof a==='object'){const v=a.url||a.href||a.src||'';if(/^https?:\/\//i.test(v))return v;}return '';}
@@ -191,7 +191,7 @@ function profileName(u){return [u.firstName||u.first_name,u.lastName||u.last_nam
 function ensureChat(p,eventType){
  const c=eventChat(p),u=eventUser(p),userId=String(u.userId||u.user_id||u.id||''),chatId=eventChatId(p)||userId;
  if(!chatId)return null;
- const type=normalizedChatType(c.type||p.chatType||p.chat_type||(c.title||c.name?'group':'private')),name=String(c.title||c.name||c.displayName||'').trim(),sender=profileName(u),avatar=profileAvatar(u);
+ const type=normalizedChatType(c.type||p.chatType||p.chat_type||(c.title||c.name?'group':'private')),name=String(c.title||c.name||c.displayName||'').trim(),sender=profileName(u),avatar=type==='private'?profileAvatar(u):profileAvatar(c);
  let item=knownChats.find(x=>x.chatId===chatId);
  if(!item){item={chatId,title:name||(type==='private'?sender:'Чат '+chatId),type,readEnabled:true,updatedAt:new Date().toISOString(),avatarUrl:avatar};knownChats.unshift(item);}
  else{if(name)item.title=name;else if(type==='private'&&sender)item.title=sender;if(type!=='unknown')item.type=type;if(avatar)item.avatarUrl=avatar;item.updatedAt=new Date().toISOString();}
@@ -302,7 +302,7 @@ async function send(){
  }catch(e){log('Ошибка отправки: '+e.message,'error');alert(e.message);}finally{b.disabled=false;b.textContent='Отправить ↗';}
 }
 async function executeTriggers(kind,p,chatId,user){
- const data=String(p.callbackData||p.callback_data||p.data||''),textValue=String((p.message||p).text||p.text||'').toLocaleLowerCase('ru'),sender=profileName(user)||'сотрудник';
+ p=p.callbackQuery||p.callback_query||p;const data=String(p.callbackData||p.callback_data||p.data||''),textValue=String((p.message||p).text||p.text||'').toLocaleLowerCase('ru'),sender=profileName(user)||'сотрудник';
  const matches=automationTriggers.filter(t=>t.enabled!==false&&t.event===kind&&(!t.chatId||t.chatId===chatId)&&(kind==='callback'?(t.callbackData===data||data==='trigger:'+t.id):(!t.contains||textValue.includes(t.contains.toLocaleLowerCase('ru')))));
  for(const t of matches){
   const msg=String(t.message||'').replaceAll('{имя}',sender).replaceAll('{фамилия}',user.lastName||user.last_name||'').replaceAll('{отдел}','').replaceAll('{должность}','');
@@ -312,7 +312,7 @@ async function executeTriggers(kind,p,chatId,user){
  return matches.length;
 }
 async function processCallbackEvent(e,p,chatId,user){
- const queryId=String(p.queryId||p.query_id||p.id||''),data=String(p.callbackData||p.callback_data||p.data||'');
+ p=p.callbackQuery||p.callback_query||p;const queryId=String(p.queryId||p.query_id||p.id||''),data=String(p.callbackData||p.callback_data||p.data||'');
  const n=await executeTriggers('callback',p,chatId,user);
  if(queryId){try{await api('messages/answerCallbackQuery',{queryId,text:n?'Действие выполнено':'Действие принято'});}catch(err){log('Не удалось подтвердить нажатие кнопки: '+err.message,'error');}}
  if(!n&&data==='assistant:help'&&chatId){await api('messages/sendText',{chatId,text:'Я могу помочь с диалогами, сменами, групповыми чатами и рабочими триггерами. Напишите /help, чтобы увидеть команды.'});}
@@ -324,7 +324,7 @@ async function poll(){
   const isMessage=type==='newmessage'||type==='new_message',isCallback=type==='callbackquery'||type==='callback_query';
   const info=ensureChat(p,e.type||'');
   if(info&&info.userId&&!info.sender)info.sender=profileName(user);
-  if(info&&info.userId&&(!info.item.avatarUrl||!info.item.title||info.item.title===info.item.chatId))hydrateProfile(info.item.chatId,info.userId,user);
+  if(info&&info.userId&&info.item.type==='private'&&(!info.item.avatarUrl||!info.item.title||info.item.title===info.item.chatId))hydrateProfile(info.item.chatId,info.userId,user);
   if(!chatId)continue;
   const record=chatRecord(chatId);
   if(isCallback){
@@ -340,10 +340,10 @@ async function poll(){
   if(!textValue)continue;
   const sender=profileName(user)||'Сотрудник',avatar=profileAvatar(user),userId=String(user.userId||user.user_id||user.id||'');
   if(record){record.lastMessage=textValue.slice(0,240);record.lastSender=sender;if(avatar)record.avatarUrl=avatar;if(record.type==='private'&&sender)record.title=sender;}
-  const emp=employees.find(x=>x.chatId===chatId);
+  const emp=record?.type==='private'?employees.find(x=>x.chatId===chatId):null;
   let profileChanged=false;
   if(emp){if(userId&&emp.userId!==userId){emp.userId=userId;profileChanged=true;}if(user.firstName||user.first_name){emp.firstName=user.firstName||user.first_name;profileChanged=true;}if(user.lastName||user.last_name){emp.surname=user.lastName||user.last_name;profileChanged=true;}if(avatar&&emp.avatarUrl!==avatar){emp.avatarUrl=avatar;profileChanged=true;}}
-  else if(sender&&userId){employees.push({id:'vk_'+userId,chatId,userId,surname:user.lastName||user.last_name||'',firstName:user.firstName||user.first_name||sender,patronymic:'',position:'',group:'',email:user.nick||'',notes:'',avatarUrl:avatar});profileChanged=true;}
+  else if(record?.type==='private'&&sender&&userId){employees.push({id:'vk_'+userId,chatId,userId,surname:user.lastName||user.last_name||'',firstName:user.firstName||user.first_name||sender,patronymic:'',position:'',group:'',email:user.nick||'',notes:'',avatarUrl:avatar});profileChanged=true;}
   if(profileChanged)await saveEmployees();
   const item={direction:'incoming',chatId,text:textValue,from:sender,senderName:sender,senderId:userId,avatarUrl:avatar,chatTitle:record?.title||'',chatType:record?.type||'unknown',eventType:e.type||'',eventId:String(e.eventId||''),msgId:String(msg.msgId||msg.msg_id||p.msgId||''),timestamp:msg.timestamp?new Date(Number(msg.timestamp)>1e12?Number(msg.timestamp):Number(msg.timestamp)*1000).toISOString():new Date().toISOString()};
   if(!(item.eventId&&conversationMessages.some(x=>x.eventId===item.eventId))&&!(item.msgId&&conversationMessages.some(x=>x.msgId===item.msgId))){conversationMessages.push(item);await persistConversation(item);}
