@@ -78,7 +78,7 @@ $('btnSave').onclick=save;$('btnTest').onclick=test;$('btnSend').onclick=send;$(
 document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>toolbar(b.dataset.target,b.dataset.action));['messageText','broadcastText'].forEach(id=>$(id).addEventListener('input',previews));$('messageText').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))send();});renderKeyboardBuilder('dmKeyboard',dmKeyboardRows);renderKeyboardBuilder('broadcastKeyboard',broadcastKeyboardRows);loadConfig();previews();renderChats();
 
 /* Application navigation */
-const viewMeta={messages:['Личные сообщения','Отправка сообщений и управление диалогами'],workspaces:['Рабочие пространства смен','Состав смены, связанные чаты и задачи'],automation:['Триггеры и макросы','Автоматизация сообщений и кнопок'],assistant:['Помощник панели','Команды и быстрые действия'],broadcast:['Массовые рассылки','Управление получателями и отправкой сообщений'],directory:['Справочник сотрудников','Единая адресная книга и быстрый поиск получателей'],activity:['Журнал и чаты','Входящие события, недавние диалоги и журнал операций'],settings:['Настройки подключения','Конфигурация Bot API и параметры отправки']};
+const viewMeta={messages:['Личные сообщения','Отправка сообщений и управление диалогами'],workspaces:['Рабочие пространства смен','Состав смены, связанные чаты и задачи'],automation:['Триггеры и макросы','Автоматизация сообщений и кнопок'],assistant:['Настройки бота','Меню личных сообщений, поведение, правила и интеграции'],broadcast:['Массовые рассылки','Управление получателями и отправкой сообщений'],directory:['Справочник сотрудников','Единая адресная книга и быстрый поиск получателей'],activity:['Журнал и чаты','Входящие события, недавние диалоги и журнал операций'],settings:['Настройки подключения','Конфигурация Bot API и параметры отправки']};
 function activateView(name){if(!viewMeta[name])return;document.querySelectorAll('.view-panel').forEach(x=>x.classList.toggle('active',x.id==='view-'+name));document.querySelectorAll('.nav-item[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===name));$('pageTitle').textContent=viewMeta[name][0];$('pageSubtitle').textContent=viewMeta[name][1];$('appSidebar').classList.remove('open');$('sidebarBackdrop').classList.remove('open');}
 document.querySelectorAll('.nav-item[data-view]').forEach(b=>b.addEventListener('click',()=>activateView(b.dataset.view)));
 $('mobileMenu').addEventListener('click',()=>{$('appSidebar').classList.toggle('open');$('sidebarBackdrop').classList.toggle('open');});
@@ -329,11 +329,11 @@ async function executeTriggers(kind,p,chatId,user){
 }
 async function respondAssistantInChat(chatId,textValue){
  const q=String(textValue||'').toLocaleLowerCase('ru'),count=knownChats.length,groups=knownChats.filter(c=>c.type==='group').length,channels=knownChats.filter(c=>c.type==='channel').length;
- let answer='Я получил ваше сообщение. Сейчас я умею помогать с чатами, показывать возможности и выполнять настроенные действия. Для свободного диалога с AI потребуется отдельное подключение модели.';
- if(/help|помощь|что ты умеешь|возможност|^\/start|^привет/.test(q))answer='Привет! Я помощник VK Teams. Могу работать с личными и групповыми чатами, показывать доступные чаты и выполнять настроенные автоматические действия.';
- else if(/статус|работаешь|подключен/.test(q))answer='Я на связи: могу принимать сообщения и выполнять настроенные триггеры. Если ответ не приходит, проверьте приём событий в панели.';
- else if(/групп|канал|чат/.test(q))answer='Сейчас в локальном реестре панели '+count+' чатов: '+groups+' групповых и '+channels+' каналов. Новые чаты появляются после получения событий VK Teams.';
- const kb=[[{text:'Возможности',callbackData:'assistant:help',style:'primary'},{text:'Мои чаты',callbackData:'assistant:chats',style:'primary'}],[{text:'Статус бота',callbackData:'assistant:status',style:'base'}]];
+ let answer='Спасибо за сообщение! Выберите нужный пункт меню — я покажу информацию или выполню доступное действие.';
+ if(/статус|работаешь|подключен/.test(q))answer='Я на связи: могу принимать сообщения и выполнять настроенные действия.';
+ else if(/групп|канал|чат/.test(q))answer='В локальном реестре панели '+count+' чатов: '+groups+' групповых и '+channels+' каналов.';
+ const menu=Array.isArray(coordinatorConfig.privateMenu)&&coordinatorConfig.privateMenu.length?coordinatorConfig.privateMenu:defaultPrivateMenu;
+ const kb=[];for(let i=0;i<menu.length;i+=2)kb.push(menu.slice(i,i+2).map(x=>({text:String(x.label||'Кнопка').slice(0,40),callbackData:'menu:'+x.id,style:'primary'})));
  await api('messages/sendText',{chatId,text:answer,inlineKeyboardMarkup:JSON.stringify(kb)});
 }
 async function processCallbackEvent(e,p,chatId,user){
@@ -341,10 +341,11 @@ async function processCallbackEvent(e,p,chatId,user){
  const duplicate=!!dedupeKey&&conversationMessages.some(x=>String(x.eventId||x.msgId||'')===dedupeKey);let completed=0;
  if(!duplicate){
   const sender=profileName(user)||'Сотрудник',item={direction:'incoming',chatId,text:'Нажата кнопка: '+(data||'без кода'),from:sender,senderName:sender,senderId:String(user.userId||user.user_id||user.id||''),eventType:e.type||'callbackQuery',eventId:dedupeKey,timestamp:new Date().toISOString()};
-  conversationMessages.push(item);await persistConversation(item);completed=data.startsWith('assistant:')?0:await executeTriggers('callback',p,chatId,user);
+  conversationMessages.push(item);await persistConversation(item);completed=(data.startsWith('assistant:')||data.startsWith('menu:'))?0:await executeTriggers('callback',p,chatId,user);
  }
  if(queryId){try{await api('messages/answerCallbackQuery',{queryId,text:duplicate?'Действие уже обработано':completed?'Уведомление отправлено':'Нажатие получено, подходящий триггер не найден'});}catch(err){log('Не удалось подтвердить нажатие кнопки: '+err.message,'error');}}
- if(!duplicate&&data.startsWith('assistant:')&&chatId){const command=data.slice(10),count=knownChats.length,groups=knownChats.filter(c=>c.type==='group').length,channels=knownChats.filter(c=>c.type==='channel').length;const answer=command==='chats'?'Сейчас я вижу '+count+' чатов: '+groups+' групповых и '+channels+' каналов.':command==='status'?'Бот принимает события и готов отправлять сообщения в доступные чаты.':'Я умею принимать личные и групповые сообщения, отвечать на кнопки, запускать автоматические сценарии и отправлять сообщения в личные и групповые чаты.';await api('messages/sendText',{chatId,text:answer});}
+ if(!duplicate&&chatId&&data.startsWith('assistant:')){const command=data.slice(10),count=knownChats.length,groups=knownChats.filter(c=>c.type==='group').length,channels=knownChats.filter(c=>c.type==='channel').length;const answer=command==='chats'?'Сейчас я вижу '+count+' чатов: '+groups+' групповых и '+channels+' каналов.':command==='status'?'Бот принимает события и готов отправлять сообщения в доступные чаты.':'Я умею принимать личные и групповые сообщения, отвечать на кнопки, запускать автоматические сценарии и отправлять сообщения в личные и групповые чаты.';await api('messages/sendText',{chatId,text:answer});}
+ if(!duplicate&&chatId&&data.startsWith('menu:')){const id=data.slice(5),item=(coordinatorConfig.privateMenu||[]).find(x=>x.id===id);if(item){let answer=String(item.response||'');if(item.action==='chats')answer='В локальном реестре панели '+knownChats.length+' чатов. Откройте раздел «Сообщения» в панели для просмотра диалогов.';else if(item.action==='status')answer='Бот на связи и готов принимать сообщения.';else if(item.action==='help')answer=answer||'Я могу помогать с чатами и выполнять настроенные действия.';else if(item.action==='url')answer=(answer?answer+'\\n':'')+String(item.url||'');if(answer)await api('messages/sendText',{chatId,text:answer});}}
 }
 async function poll(){
  const d=await api('events/get',{lastEventId,pollTime:25});
@@ -461,13 +462,30 @@ function initExtendedFeatures(){
  const assistantInput=$('assistantInput');if(assistantInput)assistantInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();assistantSend();}});
  document.querySelectorAll('[data-assistant-action]').forEach(b=>b.onclick=()=>runAssistantAction(b.dataset.assistantAction));
  loadExtendedData().then(()=>{renderEmployeeSuggestions();renderConversationList();});
+ const menuAdd=$('btnPrivateMenuAdd');if(menuAdd)menuAdd.onclick=addPrivateMenuItem;const menuSave=$('btnPrivateMenuSave');if(menuSave)menuSave.onclick=savePrivateMenu;const menuReset=$('btnPrivateMenuReset');if(menuReset)menuReset.onclick=()=>{if(!confirm('Восстановить стандартное меню?'))return;coordinatorConfig.privateMenu=defaultPrivateMenu.map(x=>({...x}));renderPrivateMenu();};
  const capAdd=$('btnCapabilityAdd');if(capAdd)capAdd.onclick=addCoordinatorCapability;const profileAdd=$('btnProfileAdd');if(profileAdd)profileAdd.onclick=addCoordinatorProfile;const tableAdd=$('btnTableAdd');if(tableAdd)tableAdd.onclick=addCoordinatorTable;const ruleAdd=$('btnRuleAdd');if(ruleAdd)ruleAdd.onclick=addCoordinatorRule;const configSave=$('btnAssistantConfigSave');if(configSave)configSave.onclick=saveCoordinatorConfig;loadCoordinatorConfig();
 }
 initExtendedFeatures();
 
-let coordinatorConfig={capabilities:[],profiles:[],rules:[]},coordinatorTables=[];
-async function loadCoordinatorConfig(){try{const [c,t]=await Promise.all([getJson('/api/assistant-config'),getJson('/api/assistant-tables')]);coordinatorConfig=c.config||coordinatorConfig;coordinatorTables=t.tables||[];renderCoordinatorConfig();}catch(e){log('Не удалось загрузить настройки Координатора: '+e.message,'error');}}
-async function saveCoordinatorConfig(){try{await post('/api/assistant-config',{config:coordinatorConfig});await post('/api/assistant-tables',{tables:coordinatorTables});log('Настройки Координатора сохранены','success');renderCoordinatorConfig();}catch(e){alert('Не удалось сохранить настройки: '+e.message);}}
+let coordinatorConfig={capabilities:[],profiles:[],rules:[],privateMenu:[]},coordinatorTables=[];\nconst defaultPrivateMenu=[{id:'help',label:'Возможности',action:'help',response:'Я могу показывать доступные команды, помогать с чатами и выполнять настроенные действия.'},{id:'chats',label:'Мои чаты',action:'chats',response:'Откройте список диалогов в панели.'},{id:'status',label:'Статус бота',action:'status',response:'Бот на связи и готов принимать сообщения.'}];
+
+function renderPrivateMenu(){
+ const root=$('privateMenuList');if(!root)return;root.innerHTML='';
+ if(!Array.isArray(coordinatorConfig.privateMenu))coordinatorConfig.privateMenu=defaultPrivateMenu.map(x=>({...x}));
+ coordinatorConfig.privateMenu.forEach((item,index)=>{
+  const row=makeNode('div','private-menu-row'),head=makeNode('div','private-menu-row-head'),number=makeNode('span','private-menu-number',String(index+1)),remove=makeNode('button','btn danger small','Удалить');
+  const label=document.createElement('input');label.value=item.label||'';label.placeholder='Текст кнопки';label.maxLength=40;label.setAttribute('aria-label','Подпись кнопки');label.oninput=()=>item.label=label.value;
+  const action=document.createElement('select');[['help','Показать возможности'],['chats','Показать мои чаты'],['status','Показать статус'],['reply','Отправить свой текст'],['url','Отправить ссылку']].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;action.append(o);});action.value=item.action||'reply';action.onchange=()=>{item.action=action.value;renderPrivateMenu();};
+  const response=document.createElement('textarea');response.rows=2;response.placeholder='Текст ответа пользователю';response.value=item.response||'';response.hidden=!['reply','help'].includes(action.value);response.oninput=()=>item.response=response.value;
+  const url=document.createElement('input');url.type='url';url.placeholder='https://example.com';url.value=item.url||'';url.hidden=action.value!=='url';url.oninput=()=>item.url=url.value;
+  const tools=makeNode('div','private-menu-tools');const up=makeNode('button','btn secondary small','↑'),down=makeNode('button','btn secondary small','↓');up.disabled=index===0;down.disabled=index===coordinatorConfig.privateMenu.length-1;up.onclick=()=>{[coordinatorConfig.privateMenu[index-1],coordinatorConfig.privateMenu[index]]=[coordinatorConfig.privateMenu[index],coordinatorConfig.privateMenu[index-1]];renderPrivateMenu();};down.onclick=()=>{[coordinatorConfig.privateMenu[index+1],coordinatorConfig.privateMenu[index]]=[coordinatorConfig.privateMenu[index],coordinatorConfig.privateMenu[index+1]];renderPrivateMenu();};remove.onclick=()=>{coordinatorConfig.privateMenu.splice(index,1);renderPrivateMenu();};tools.append(up,down,remove);head.append(number,label,tools);row.append(head,action,response,url);root.append(row);
+ });
+ if(!coordinatorConfig.privateMenu.length)root.innerHTML='<div class="empty">Кнопок пока нет. Добавьте первую кнопку меню.</div>';
+}
+function addPrivateMenuItem(){coordinatorConfig.privateMenu.push({id:'menu_'+Date.now().toString(36),label:'Новая кнопка',action:'reply',response:'Введите ответ пользователю'});renderPrivateMenu();}
+async function savePrivateMenu(){coordinatorConfig.privateMenu=coordinatorConfig.privateMenu.filter(x=>String(x.label||'').trim()).map(x=>({...x,label:String(x.label).trim().slice(0,40),response:String(x.response||'').slice(0,2000),url:String(x.url||'').trim()}));await saveCoordinatorConfig();renderPrivateMenu();}
+\nasync function loadCoordinatorConfig(){try{const [c,t]=await Promise.all([getJson('/api/assistant-config'),getJson('/api/assistant-tables')]);coordinatorConfig=c.config||coordinatorConfig;coordinatorTables=t.tables||[];renderCoordinatorConfig();renderPrivateMenu();}catch(e){log('Не удалось загрузить настройки Помощника бота: '+e.message,'error');}}
+async function saveCoordinatorConfig(){try{await post('/api/assistant-config',{config:coordinatorConfig});await post('/api/assistant-tables',{tables:coordinatorTables});log('Настройки Помощника бота сохранены','success');renderCoordinatorConfig();}catch(e){alert('Не удалось сохранить настройки: '+e.message);}}
 function configRow(title,meta,onDelete){const row=makeNode('div','config-row'),copy=makeNode('div','config-row-copy'),strong=makeNode('strong','',title),small=makeNode('small','',meta),del=makeNode('button','btn danger small','Удалить');copy.append(strong,small);del.type='button';del.onclick=onDelete;row.append(copy,del);return row;}
 function renderCoordinatorConfig(){
  const caps=$('capabilityList'),profiles=$('profileList'),tables=$('tableList'),rules=$('ruleList');if(!caps)return;
