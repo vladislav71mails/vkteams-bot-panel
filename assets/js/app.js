@@ -216,6 +216,7 @@ function conversationTitle(id){const e=employees.find(x=>x.chatId===id),c=chatRe
 function conversationAvatar(id){const e=employees.find(x=>x.chatId===id),c=chatRecord(id);return (e&&e.avatarUrl)||(c&&c.avatarUrl)||'';}
 function renderConversationList(){
  const root=$('dmConversations');if(!root)return;
+ const options=$('knownChatOptions');if(options)options.innerHTML=knownChats.map(c=>'<option value="'+esc(c.chatId)+'">'+esc(c.title||c.chatId)+' · '+esc(c.type||'чат')+'</option>').join('');
  const q=empNorm($('conversationSearch')?.value||''),kind=$('chatKindFilter')?.value||'all',latest=new Map();
  conversationMessages.forEach(m=>{const prev=latest.get(m.chatId);if(!prev||new Date(m.timestamp)>new Date(prev.timestamp))latest.set(m.chatId,m);});
  const ids=new Set([...knownChats.map(c=>c.chatId),...latest.keys()]);
