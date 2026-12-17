@@ -484,7 +484,8 @@ function renderPrivateMenu(){
 }
 function addPrivateMenuItem(){coordinatorConfig.privateMenu.push({id:'menu_'+Date.now().toString(36),label:'Новая кнопка',action:'reply',response:'Введите ответ пользователю'});renderPrivateMenu();}
 async function savePrivateMenu(){coordinatorConfig.privateMenu=coordinatorConfig.privateMenu.filter(x=>String(x.label||'').trim()).map(x=>({...x,label:String(x.label).trim().slice(0,40),response:String(x.response||'').slice(0,2000),url:String(x.url||'').trim()}));await saveCoordinatorConfig();renderPrivateMenu();}
-\nasync function loadCoordinatorConfig(){try{const [c,t]=await Promise.all([getJson('/api/assistant-config'),getJson('/api/assistant-tables')]);coordinatorConfig=c.config||coordinatorConfig;coordinatorTables=t.tables||[];renderCoordinatorConfig();renderPrivateMenu();}catch(e){log('Не удалось загрузить настройки Помощника бота: '+e.message,'error');}}
+
+async function loadCoordinatorConfig(){try{const [c,t]=await Promise.all([getJson('/api/assistant-config'),getJson('/api/assistant-tables')]);coordinatorConfig=c.config||coordinatorConfig;coordinatorTables=t.tables||[];renderCoordinatorConfig();renderPrivateMenu();}catch(e){log('Не удалось загрузить настройки Помощника бота: '+e.message,'error');}}
 async function saveCoordinatorConfig(){try{await post('/api/assistant-config',{config:coordinatorConfig});await post('/api/assistant-tables',{tables:coordinatorTables});log('Настройки Помощника бота сохранены','success');renderCoordinatorConfig();}catch(e){alert('Не удалось сохранить настройки: '+e.message);}}
 function configRow(title,meta,onDelete){const row=makeNode('div','config-row'),copy=makeNode('div','config-row-copy'),strong=makeNode('strong','',title),small=makeNode('small','',meta),del=makeNode('button','btn danger small','Удалить');copy.append(strong,small);del.type='button';del.onclick=onDelete;row.append(copy,del);return row;}
 function renderCoordinatorConfig(){
