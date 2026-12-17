@@ -277,7 +277,8 @@ function insertSelectedMacro(){
  $('messageText').value=macroText(m);selectedMacroId=m.id;selectedMacroButtons=Array.isArray(m.buttons)?m.buttons.slice():[];$('messageText').focus();previews();
 }
 function macroKeyboard(){
- const rows=[];selectedMacroButtons.forEach(b=>{const t=automationTriggers.find(x=>x.id===b.triggerId&&x.enabled!==false);if(t)rows.push([{text:b.text,callbackData:'trigger:'+t.id,style:'primary'}]);});
+ const buttons=[];selectedMacroButtons.forEach(b=>{const t=automationTriggers.find(x=>x.id===b.triggerId&&x.enabled!==false);if(t)buttons.push({text:b.text,callbackData:'trigger:'+t.id,style:'primary'});});
+ const rows=[];for(let i=0;i<buttons.length;i+=3)rows.push(buttons.slice(i,i+3));
  return rows.length?rows:null;
 }
 function openMacroEditor(){
@@ -298,7 +299,7 @@ async function saveMacroEditor(){macroItems=macroItems.filter(x=>x.title.trim()&
 async function send(){
  const id=activeChatId||$('chatId').value.trim(),raw=$('messageText').value.trim();if(!id)return alert('Сначала найдите сотрудника или выберите чат.');if(!raw)return alert('Введите текст сообщения.');
  const p=parse(raw),b=$('btnSend');let keyboard;try{keyboard=getKeyboard(dmKeyboardRows);}catch(e){alert(e.message);return;}
- const actionRows=macroKeyboard();if(actionRows)keyboard=[...(keyboard||[]),...actionRows];
+ const actionRows=macroKeyboard();if(actionRows)keyboard=[...(keyboard||[]),...actionRows];if(keyboard&&keyboard.length>8)return alert('В одном сообщении допускается не более 8 рядов кнопок.');
  b.disabled=true;b.textContent='Отправка…';
  try{
   const q={chatId:id,text:p.text};if(p.format)q.format=JSON.stringify(p.format);if(keyboard?.length)q.inlineKeyboardMarkup=JSON.stringify(keyboard);
