@@ -88,7 +88,7 @@ activateView('messages');
 
 
 /* Messenger workspace: durable local history, employee lookup and reusable macros. */
-let conversationMessages=[],activeChatId='',activeEmployee=null,macroItems=[];
+let conversationMessages=[],activeChatId='',activeEmployee=null,macroItems=[],knownChats=[],shiftWorkspaces=[],automationTriggers=[],workspaceSelection=new Set(),selectedMacroButtons=[],selectedMacroId='',profileLookups=new Set();
 const defaultMacros=[
 {id:'status',title:'Уточнить статус',text:'Привет, {имя}! Подскажи, пожалуйста, какой сейчас статус по задаче? Удаётся двигаться в согласованном темпе? Если есть риск задержки, напиши, что мешает и какая помощь нужна.'},
 {id:'help',title:'Предложить помощь',text:'Привет, {имя}! Нужна ли тебе помощь, дополнительные материалы или подключение коллег? Если есть сложности, давай обсудим, как лучше их решить.'},
@@ -180,7 +180,7 @@ async function loadConfig(){
 
 
 /* Messenger workspace extensions: groups, channels, profiles, shift workspaces and triggers. */
-let knownChats=[],shiftWorkspaces=[],automationTriggers=[],workspaceSelection=new Set(),selectedMacroButtons=[],selectedMacroId='',profileLookups=new Set();
+
 function normalizedChatType(v){const x=String(v||'').toLowerCase();if(x.includes('channel'))return 'channel';if(x.includes('group')||x.includes('chat'))return 'group';if(x.includes('private')||x.includes('direct')||x.includes('user'))return 'private';return 'unknown';}
 function eventPayload(e){return e&&e.payload&&typeof e.payload==='object'?e.payload:e||{};}
 function eventChat(p){return p.chat||p.conversation||p.chatInfo||p.message?.chat||p.callbackQuery?.message?.chat||p.callback_query?.message?.chat||{};}
