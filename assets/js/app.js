@@ -166,3 +166,14 @@ function initMessenger(){
  loadConversations();loadMacros();renderEmployeeSuggestions();
 }
 initMessenger();
+
+
+/* Follow-up hardening: tolerate successful API responses without an explicit ok field. */
+async function api(method,params={}){const j=await post('/api/request',{method,params});if(j.ok===false)throw Error(j.description||JSON.stringify(j));return j;}
+function employeeFullName(e){return [e.surname,e.firstName,e.patronymic].filter(Boolean).join(' ')||e.displayName||e.email||e.chatId||'Без имени';}
+async function loadEmployees(){try{const r=await fetch('/api/employees'),d=await r.json();if(!r.ok)throw Error(d.description||'Не удалось загрузить справочник');employees=Array.isArray(d.employees)?d.employees:[];renderEmployees();renderEmployeeSuggestions();renderConversationList();}catch(e){$('employeeCount').textContent='Ошибка загрузки: '+e.message;log('Справочник: '+e.message,'error');}}
+async function loadConfig(){
+ try{const c=await(await fetch('/api/config')).json();$('apiUrl').value=c.apiBase;$('broadcastDomain').value=c.broadcastDomain;$('broadcastDelay').value=c.broadcastDelay;$('token').placeholder=c.configured?'Токен уже сохранён. Введите новый для замены.':'Введите токен бота';
+  if(c.configured){try{const d=await api('self/get'),n=d.nick||d.firstName||d.userId||'Подключено';connection(true,'Бот: '+n);log('Токен и подключение проверены','success');if(!$('messengerPollStatus').textContent.includes('активен'))startPoll();}catch(e){connection(false,'Ошибка токена/API');log('Проверка токена не пройдена: '+e.message,'error');}}
+ }catch(e){log('Не удалось загрузить настройки: '+e.message,'error');}
+}
