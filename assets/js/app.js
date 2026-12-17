@@ -464,7 +464,7 @@ function initExtendedFeatures(){
  const capAdd=$('btnCapabilityAdd');if(capAdd)capAdd.onclick=addCoordinatorCapability;const profileAdd=$('btnProfileAdd');if(profileAdd)profileAdd.onclick=addCoordinatorProfile;const tableAdd=$('btnTableAdd');if(tableAdd)tableAdd.onclick=addCoordinatorTable;const ruleAdd=$('btnRuleAdd');if(ruleAdd)ruleAdd.onclick=addCoordinatorRule;const configSave=$('btnAssistantConfigSave');if(configSave)configSave.onclick=saveCoordinatorConfig;loadCoordinatorConfig();
 }
 initExtendedFeatures();
-\n
+
 let coordinatorConfig={capabilities:[],profiles:[],rules:[]},coordinatorTables=[];
 async function loadCoordinatorConfig(){try{const [c,t]=await Promise.all([getJson('/api/assistant-config'),getJson('/api/assistant-tables')]);coordinatorConfig=c.config||coordinatorConfig;coordinatorTables=t.tables||[];renderCoordinatorConfig();}catch(e){log('Не удалось загрузить настройки Координатора: '+e.message,'error');}}
 async function saveCoordinatorConfig(){try{await post('/api/assistant-config',{config:coordinatorConfig});await post('/api/assistant-tables',{tables:coordinatorTables});log('Настройки Координатора сохранены','success');renderCoordinatorConfig();}catch(e){alert('Не удалось сохранить настройки: '+e.message);}}
