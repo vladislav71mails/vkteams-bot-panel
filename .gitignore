@@ -1,5 +1,7 @@
 # Local secrets and runtime files
 config.local.json
+*.local.json.bak
+*.tmp
 employees.local.json
 .env
 .env.*
