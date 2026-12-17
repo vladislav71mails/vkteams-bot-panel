@@ -194,9 +194,9 @@ function ensureChat(p,eventType){
  const type=normalizedChatType(c.type||p.chatType||p.chat_type||(c.title||c.name?'group':'private')),name=String(c.title||c.name||c.displayName||'').trim(),sender=profileName(u),avatar=type==='private'?profileAvatar(u):profileAvatar(c);
  let item=knownChats.find(x=>x.chatId===chatId);
  if(!item){item={chatId,title:name||(type==='private'?sender:'Чат '+chatId),type,readEnabled:true,updatedAt:new Date().toISOString(),avatarUrl:avatar};knownChats.unshift(item);}
- else{if(name)item.title=name;else if(type==='private'&&sender)item.title=sender;if(type!=='unknown')item.type=type;if(avatar)item.avatarUrl=avatar;item.updatedAt=new Date().toISOString();}
+ else{if(name)item.title=name;else if(type==='private'&&sender&&item.readEnabled!==false)item.title=sender;if(type!=='unknown')item.type=type;if(avatar&&item.readEnabled!==false)item.avatarUrl=avatar;item.updatedAt=new Date().toISOString();}
  if(userId)item.userId=userId;
- if(sender)item.lastSender=sender;
+ if(sender&&item.readEnabled!==false)item.lastSender=sender;
  item.lastEventType=eventType||'';
  saveKnownChats();
  return {item,user:u,userId,sender,avatar};
