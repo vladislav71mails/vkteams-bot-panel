@@ -305,12 +305,13 @@ async function send(){
 async function executeTriggers(kind,p,chatId,user){
  p=p.callbackQuery||p.callback_query||p;const data=String(p.callbackData||p.callback_data||p.data||''),textValue=String((p.message||p).text||p.text||'').toLocaleLowerCase('ru'),sender=profileName(user)||'сотрудник';
  const matches=automationTriggers.filter(t=>t.enabled!==false&&t.event===kind&&(!t.chatId||t.chatId===chatId)&&(kind==='callback'?(t.callbackData===data||data==='trigger:'+t.id):(!t.contains||textValue.includes(t.contains.toLocaleLowerCase('ru')))));
+ let completed=0;
  for(const t of matches){
   const msg=String(t.message||'').replaceAll('{имя}',sender).replaceAll('{фамилия}',user.lastName||user.last_name||'').replaceAll('{отдел}','').replaceAll('{должность}','');
-  try{await api('messages/sendText',{chatId:t.targetChatId,text:msg});log('Триггер выполнен: '+t.title+' → '+t.targetChatId,'success');}
+  try{await api('messages/sendText',{chatId:t.targetChatId,text:msg});completed++;log('Триггер выполнен: '+t.title+' → '+t.targetChatId,'success');}
   catch(e){log('Ошибка триггера «'+t.title+'»: '+e.message,'error');}
  }
- return matches.length;
+ return completed;
 }
 async function processCallbackEvent(e,p,chatId,user){
  p=p.callbackQuery||p.callback_query||p;const queryId=String(p.queryId||p.query_id||p.id||''),data=String(p.callbackData||p.callback_data||p.data||'');
