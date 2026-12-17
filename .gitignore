@@ -1,5 +1,6 @@
 # Local secrets and runtime files
 config.local.json
+employees.local.json
 .env
 .env.*
 !.env.example
