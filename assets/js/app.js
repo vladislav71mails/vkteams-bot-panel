@@ -273,16 +273,10 @@ async function hydrateProfile(chatId,userId,user){
  }catch(e){log('Не удалось обновить профиль VK Teams ('+id+'): '+e.message,'error');}
 }
 function macroText(m){const e=activeEmployee||employees.find(x=>x.chatId===activeChatId)||{},c=chatRecord(activeChatId);return String(m.text||'').replaceAll('{имя}',e.firstName||c?.title||displayEmployee(e)).replaceAll('{фамилия}',e.surname||'').replaceAll('{отдел}',e.group||'').replaceAll('{должность}',e.position||'');}
-function renderMacroSelect(){const el=$('messageMacro');if(!el)return;const old=el.value;el.innerHTML='<option value="">Выберите шаблон…</option>'+macroItems.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.title)+(m.buttons?.length?' · с кнопками':'')+'</option>').join('');if(macroItems.some(m=>m.id===old))el.value=old;}
-function insertSelectedMacro(){
- const m=macroItems.find(x=>x.id===$('messageMacro').value);if(!m)return alert('Сначала выберите шаблон.');
- $('messageText').value=macroText(m);selectedMacroId=m.id;selectedMacroButtons=Array.isArray(m.buttons)?m.buttons.slice():[];$('messageText').focus();previews();
-}
-function macroKeyboard(){
- const buttons=[];selectedMacroButtons.forEach(b=>{const t=automationTriggers.find(x=>x.id===b.triggerId&&x.enabled!==false);if(t)buttons.push({text:b.text,callbackData:'trigger:'+t.id,style:'primary'});});
- const rows=[];for(let i=0;i<buttons.length;i+=3)rows.push(buttons.slice(i,i+3));
- return rows.length?rows:null;
-}
+function syncSelectedMacro(){const m=macroItems.find(x=>x.id===$('messageMacro')?.value);selectedMacroId=m?.id||'';selectedMacroButtons=m&&Array.isArray(m.buttons)?m.buttons.map(b=>({...b})):[];}
+function renderMacroSelect(){const el=$('messageMacro');if(!el)return;const old=el.value;el.innerHTML='<option value="">Выберите шаблон…</option>'+macroItems.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.title)+(m.buttons?.length?' · с кнопками ('+m.buttons.length+')':'')+'</option>').join('');if(macroItems.some(m=>m.id===old))el.value=old;syncSelectedMacro();el.onchange=syncSelectedMacro;}
+function insertSelectedMacro(){const m=macroItems.find(x=>x.id===$('messageMacro').value);if(!m)return alert('Сначала выберите шаблон.');syncSelectedMacro();$('messageText').value=macroText(m);$('messageText').focus();previews();}
+function macroKeyboard(){const buttons=[],unavailable=[];selectedMacroButtons.forEach(b=>{const t=automationTriggers.find(x=>x.id===b.triggerId);if(t&&t.event==='callback'&&t.enabled!==false&&String(t.targetChatId||'').trim())buttons.push({text:b.text,callbackData:'trigger:'+t.id,style:'primary'});else unavailable.push(b.text||b.triggerId);});if(unavailable.length)log('Кнопки макроса пропущены: включите связанные callback-триггеры и укажите им чат назначения ('+unavailable.join(', ')+')','error');const rows=[];for(let i=0;i<buttons.length;i+=3)rows.push(buttons.slice(i,i+3));return rows.length?rows:null;}
 function openMacroEditor(){
  const root=$('macroEditorList');root.innerHTML='';
  macroItems.forEach((m,i)=>{
@@ -290,9 +284,9 @@ function openMacroEditor(){
   const row=makeNode('div','macro-editor-item'),title=document.createElement('input'),body=document.createElement('textarea'),del=makeNode('button','btn danger small','Удалить');
   title.value=m.title;body.value=m.text;title.setAttribute('aria-label','Название шаблона');body.setAttribute('aria-label','Текст шаблона');title.oninput=()=>m.title=title.value;body.oninput=()=>m.text=body.value;del.onclick=()=>{macroItems.splice(i,1);openMacroEditor();};
   const actionBox=makeNode('div','macro-action-editor'),label=makeNode('strong','','Кнопки действий'),controls=makeNode('div','macro-action-controls'),caption=document.createElement('input'),pick=document.createElement('select'),addButton=makeNode('button','btn secondary small','Добавить кнопку');
-  caption.placeholder='Подпись кнопки';pick.innerHTML='<option value="">Выберите триггер…</option>'+automationTriggers.filter(t=>t.event==='callback').map(t=>'<option value="'+esc(t.id)+'">'+esc(t.title)+'</option>').join('');
+  caption.placeholder='Подпись кнопки';const usableTriggers=automationTriggers.filter(t=>t.event==='callback'&&t.enabled!==false&&String(t.targetChatId||'').trim());pick.innerHTML='<option value="">Выберите активный триггер…</option>'+usableTriggers.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.title)+'</option>').join('');if(!usableTriggers.length)pick.disabled=true;
   addButton.type='button';addButton.onclick=()=>{const triggerId=pick.value,textValue=caption.value.trim();if(!triggerId||!textValue)return alert('Укажите подпись и выберите callback-триггер.');m.buttons.push({text:textValue,triggerId});caption.value='';renderMacroButtonList(m,buttonList);};
-  const buttonList=makeNode('div','macro-button-list');renderMacroButtonList(m,buttonList);controls.append(caption,pick,addButton);actionBox.append(label,controls,buttonList);row.append(title,body,del,actionBox);root.append(row);
+  const buttonList=makeNode('div','macro-button-list');renderMacroButtonList(m,buttonList);controls.append(caption,pick,addButton);if(!usableTriggers.length)actionBox.append(makeNode('small','hint','Нет активных callback-триггеров. Сначала укажите им чат назначения и нажмите «Включить» в разделе триггеров.'));actionBox.append(label,controls,buttonList);row.append(title,body,del,actionBox);root.append(row);
  });
  $('macroModal').hidden=false;
 }
@@ -301,7 +295,7 @@ async function saveMacroEditor(){macroItems=macroItems.filter(x=>x.title.trim()&
 async function send(){
  const id=activeChatId||$('chatId').value.trim(),raw=$('messageText').value.trim();if(!id)return alert('Сначала найдите сотрудника или выберите чат.');if(!raw)return alert('Введите текст сообщения.');
  const p=parse(raw),b=$('btnSend');let keyboard;try{keyboard=getKeyboard(dmKeyboardRows);}catch(e){alert(e.message);return;}
- const actionRows=macroKeyboard();if(actionRows)keyboard=[...(keyboard||[]),...actionRows];if(keyboard&&keyboard.length>8)return alert('В одном сообщении допускается не более 8 рядов кнопок.');
+ syncSelectedMacro();const actionRows=macroKeyboard();if(actionRows)keyboard=[...(keyboard||[]),...actionRows];if(keyboard&&keyboard.length>8)return alert('В одном сообщении допускается не более 8 рядов кнопок.');if(selectedMacroButtons.length&&!actionRows)log('Сообщение будет отправлено без кнопок макроса: проверьте, что связанные callback-триггеры включены и у них задан адресат.','error');
  b.disabled=true;b.textContent='Отправка…';
  try{
   const q={chatId:id,text:p.text};if(p.format)q.format=JSON.stringify(p.format);if(keyboard?.length)q.inlineKeyboardMarkup=JSON.stringify(keyboard);
@@ -347,7 +341,7 @@ async function processCallbackEvent(e,p,chatId,user){
  const duplicate=!!dedupeKey&&conversationMessages.some(x=>String(x.eventId||x.msgId||'')===dedupeKey);let completed=0;
  if(!duplicate){
   const sender=profileName(user)||'Сотрудник',item={direction:'incoming',chatId,text:'Нажата кнопка: '+(data||'без кода'),from:sender,senderName:sender,senderId:String(user.userId||user.user_id||user.id||''),eventType:e.type||'callbackQuery',eventId:dedupeKey,timestamp:new Date().toISOString()};
-  conversationMessages.push(item);await persistConversation(item);completed=await executeTriggers('callback',p,chatId,user);
+  conversationMessages.push(item);await persistConversation(item);completed=data.startsWith('assistant:')?0:await executeTriggers('callback',p,chatId,user);
  }
  if(queryId){try{await api('messages/answerCallbackQuery',{queryId,text:duplicate?'Действие уже обработано':completed?'Уведомление отправлено':'Нажатие получено, подходящий триггер не найден'});}catch(err){log('Не удалось подтвердить нажатие кнопки: '+err.message,'error');}}
  if(!duplicate&&data.startsWith('assistant:')&&chatId){const command=data.slice(10),count=knownChats.length,groups=knownChats.filter(c=>c.type==='group').length,channels=knownChats.filter(c=>c.type==='channel').length;const answer=command==='chats'?'Сейчас я вижу '+count+' чатов: '+groups+' групповых и '+channels+' каналов.':command==='status'?'Бот принимает события и готов отправлять сообщения в доступные чаты.':'Я умею принимать личные и групповые сообщения, отвечать на кнопки, запускать автоматические сценарии и отправлять сообщения в личные и групповые чаты.';await api('messages/sendText',{chatId,text:answer});}
