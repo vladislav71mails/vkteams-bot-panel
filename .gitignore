@@ -10,3 +10,6 @@ npm-debug.log*
 
 conversations.local.json
 macros.local.json
+chats.local.json
+workspaces.local.json
+triggers.local.json

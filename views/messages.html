@@ -1,6 +1,7 @@
 <section class="messenger-shell">
  <aside class="messenger-rail card">
-  <div class="messenger-rail-head"><div><h2>Диалоги</h2><p>Личные сообщения сотрудникам</p></div><button class="btn small" id="btnNewDialog" type="button">＋ Новый</button></div>
+  <div class="messenger-rail-head"><div><h2>Чаты и диалоги</h2><p>Личные сообщения, группы и каналы</p></div><button class="btn small" id="btnNewDialog" type="button">＋ Новый</button></div>
+  <div class="chat-kind-filter"><select id="chatKindFilter" aria-label="Тип чата"><option value="all">Все чаты</option><option value="private">Личные</option><option value="group">Групповые</option><option value="channel">Каналы</option></select><span id="knownChatCount">0 чатов</span></div>
   <label for="dmEmployeeSearch">Найти сотрудника</label>
   <input id="dmEmployeeSearch" type="search" placeholder="ФИО, отдел, ник или VK Teams ID…">
   <div id="employeeSearchResults" class="recipient-results" hidden></div>
@@ -9,7 +10,7 @@
   <div class="messenger-rail-foot"><button class="btn secondary small" id="btnMessengerPoll" type="button">▶ Включить входящие</button><span id="messengerPollStatus">Приём выключен</span></div>
  </aside>
  <section class="messenger-chat card">
-  <header class="chat-header"><div class="chat-avatar" id="activeChatAvatar">?</div><div class="chat-heading"><h2 id="activeChatName">Выберите диалог</h2><p id="activeChatMeta">Найдите сотрудника слева или выберите существующий чат</p></div><div class="chat-header-actions"><button class="btn secondary small" id="btnChatRefresh" type="button">Обновить</button></div></header>
+  <header class="chat-header"><div class="chat-avatar" id="activeChatAvatar">?</div><div class="chat-heading"><h2 id="activeChatName">Выберите диалог</h2><p id="activeChatMeta">Найдите сотрудника слева или выберите существующий чат</p></div><div class="chat-header-actions"><button class="btn secondary small" id="btnChatInfo" type="button">Информация</button><button class="btn secondary small" id="btnChatReadToggle" type="button" disabled>Чтение: вкл.</button><button class="btn secondary small" id="btnChatRefresh" type="button">Обновить</button></div></header>
   <div id="threadMessages" class="thread-messages"><div class="thread-welcome"><strong>Рабочие диалоги</strong><span>Здесь будет сохраняться история сообщений и ответы сотрудников.</span></div></div>
   <div class="composer">
    <div class="macro-toolbar"><label for="messageMacro">Быстрые шаблоны</label><select id="messageMacro"><option value="">Выберите шаблон…</option></select><button class="btn secondary small" id="btnMacroInsert" type="button">Вставить</button><button class="btn secondary small" id="btnMacroManage" type="button">Настроить шаблоны</button></div>
