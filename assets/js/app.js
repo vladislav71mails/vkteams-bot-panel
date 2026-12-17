@@ -260,13 +260,13 @@ function renderEmployeeSuggestions(){
  root.hidden=false;matches.forEach(({e})=>{const b=makeNode('button','recipient-result'),name=makeNode('strong','',displayEmployee(e)),meta=makeNode('span','',[e.group,e.position,e.chatId].filter(Boolean).join(' · '));b.append(name,meta);b.onclick=()=>{selectConversation(e.chatId,e);$('dmEmployeeSearch').value='';root.hidden=true;};root.append(b);});
 }
 async function hydrateProfile(chatId,userId,user){
- const id=String(userId||chatId||'');if(!id||profileLookups.has(id))return;profileLookups.add(id);
+ const id=String(chatId||userId||''),profileId=String(userId||id);if(!id||profileLookups.has(id))return;profileLookups.add(id);
  try{
   const d=await api('chats/getInfo',{chatId:id}),u={...user,...d},name=profileName(u),avatar=profileAvatar(u),record=chatRecord(chatId);
   if(record){if(name)record.title=name;if(avatar)record.avatarUrl=avatar;if(u.type)record.type=normalizedChatType(u.type);await saveKnownChats();}
   const emp=employees.find(x=>x.chatId===chatId),first=u.firstName||u.first_name||name.split(' ')[0]||'',last=u.lastName||u.last_name||name.split(' ').slice(1).join(' ');
   if(emp){if(first)emp.firstName=first;if(last)emp.surname=last;if(u.nick)emp.email=emp.email||u.nick;if(avatar)emp.avatarUrl=avatar;if(userId)emp.userId=userId;await saveEmployees();}
-  else if(name){employees.push({id:'vk_'+id,chatId,userId:id,surname:last,firstName:first||name,patronymic:'',position:'',group:'',email:u.nick||'',notes:'',avatarUrl:avatar});await saveEmployees();}
+  else if(name){employees.push({id:'vk_'+profileId,chatId,userId:profileId,surname:last,firstName:first||name,patronymic:'',position:'',group:'',email:u.nick||'',notes:'',avatarUrl:avatar});await saveEmployees();}
   renderConversationList();if(activeChatId===chatId)renderThread();
  }catch(e){log('Не удалось обновить профиль VK Teams ('+id+'): '+e.message,'error');}
 }
