@@ -85,3 +85,84 @@ $('sidebarBackdrop').addEventListener('click',()=>{$('appSidebar').classList.rem
 const employeeDialog=$('employeeForm');
 if(employeeDialog){const dialogHead=document.createElement('div');dialogHead.className='employee-dialog-head full';dialogHead.innerHTML='<div><strong id="employeeDialogTitle">Сотрудник</strong><p>Карточка сотрудника адресной книги</p></div><button type="button" class="employee-dialog-close" aria-label="Закрыть">×</button>';employeeDialog.prepend(dialogHead);dialogHead.querySelector('button').onclick=hideEmployeeForm;const originalShow=showEmployeeForm;showEmployeeForm=function(employee){originalShow(employee);$('employeeDialogTitle').textContent=employee?'Редактирование сотрудника':'Новый сотрудник';};document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!employeeDialog.hidden)hideEmployeeForm();});}
 activateView('messages');
+
+
+/* Messenger workspace: durable local history, employee lookup and reusable macros. */
+let conversationMessages=[],activeChatId='',activeEmployee=null,macroItems=[];
+const defaultMacros=[
+{id:'status',title:'Уточнить статус',text:'Привет, {имя}! Подскажи, пожалуйста, какой сейчас статус по задаче? Удаётся двигаться в согласованном темпе? Если есть риск задержки, напиши, что мешает и какая помощь нужна.'},
+{id:'help',title:'Предложить помощь',text:'Привет, {имя}! Нужна ли тебе помощь, дополнительные материалы или подключение коллег? Если есть сложности, давай обсудим, как лучше их решить.'},
+{id:'handover',title:'Обсудить передачу',text:'Привет, {имя}! Если сейчас не получается продолжить, давай обсудим передачу задачи. Напиши, пожалуйста, что уже сделано, что осталось и где находятся необходимые материалы.'},
+{id:'ack',title:'Подтвердить получение',text:'Привет, {имя}! Подтверди, пожалуйста, что сообщение получил(а), и сориентируй, когда сможешь вернуться с ответом.'},
+{id:'reminder',title:'Мягкое напоминание',text:'Привет, {имя}! Возвращаюсь к нашему вопросу. Подскажи, пожалуйста, когда будет удобно дать обратную связь?'},
+{id:'thanks',title:'Благодарность',text:'Спасибо за обратную связь и работу над вопросом, {имя}! Если появятся дополнительные вопросы или понадобится помощь — напиши.'}
+];
+function displayEmployee(e){return employeeFullName(e)||e.displayName||e.email||e.chatId||'Сотрудник';}
+function initials(s){return String(s||'?').trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toLocaleUpperCase('ru')||'?';}
+async function persistConversation(o){try{await post('/api/conversations',o);}catch(e){log('Не удалось сохранить историю диалога: '+e.message,'error');}}
+function messagesForChat(id){return conversationMessages.filter(x=>x.chatId===id).sort((a,b)=>new Date(a.timestamp)-new Date(b.timestamp));}
+function conversationTitle(id){const e=employees.find(x=>x.chatId===id);return e?displayEmployee(e):id;}
+function renderConversationList(){
+ const root=$('dmConversations');if(!root)return;const q=empNorm($('conversationSearch')?.value||''),groups=new Map();
+ conversationMessages.forEach(m=>{const prev=groups.get(m.chatId);if(!prev||new Date(m.timestamp)>new Date(prev.timestamp))groups.set(m.chatId,m);});
+ const rows=[...groups.entries()].filter(([id,m])=>!q||empNorm(conversationTitle(id)+' '+id+' '+m.text).includes(q)).sort((a,b)=>new Date(b[1].timestamp)-new Date(a[1].timestamp));
+ root.innerHTML='';if(!rows.length){root.innerHTML='<div class="empty">Пока нет сохранённых диалогов. Найдите сотрудника выше и отправьте первое сообщение.</div>';return;}
+ rows.forEach(([id,m])=>{const b=makeNode('button','conversation-item'+(id===activeChatId?' active':'')),av=makeNode('span','conversation-avatar',initials(conversationTitle(id))),copy=makeNode('span','conversation-copy'),name=makeNode('strong','',conversationTitle(id)),last=makeNode('span','',(m.direction==='outgoing'?'Вы: ':'')+m.text),time=makeNode('span','conversation-time',new Date(m.timestamp).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}));copy.append(name,last);b.append(av,copy,time);b.onclick=()=>selectConversation(id);root.append(b);});
+}
+function renderThread(){
+ const root=$('threadMessages');if(!root)return;root.innerHTML='';
+ if(!activeChatId){root.innerHTML='<div class="thread-welcome"><strong>Рабочие диалоги</strong><span>Найдите сотрудника слева или выберите существующий чат. Ответы будут сохраняться в истории.</span></div>';return;}
+ const title=conversationTitle(activeChatId);$('activeChatName').textContent=title;$('activeChatMeta').textContent=activeEmployee?.group||activeEmployee?.position||activeChatId;$('activeChatAvatar').textContent=initials(title);
+ const items=messagesForChat(activeChatId);if(!items.length){root.innerHTML='<div class="thread-welcome"><strong>Начните диалог</strong><span>История появится здесь после отправки первого сообщения и получения ответа.</span></div>';return;}
+ let day='';items.forEach(m=>{const dt=new Date(m.timestamp),key=dt.toLocaleDateString();if(key!==day){day=key;root.append(makeNode('div','thread-day',dt.toLocaleDateString('ru',{day:'numeric',month:'long',year:'numeric'})));}const bubble=makeNode('article','thread-bubble '+(m.direction==='outgoing'?'outgoing':'incoming')),body=makeNode('div','',m.text),meta=makeNode('div','bubble-meta',(m.direction==='outgoing'?'Вы':'Сотрудник')+' · '+dt.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}));bubble.append(body,meta);root.append(bubble);});
+ root.scrollTop=root.scrollHeight;
+}
+function selectConversation(id,employee=null){activeChatId=String(id||'');activeEmployee=employee||employees.find(x=>x.chatId===activeChatId)||null;$('chatId').value=activeChatId;renderConversationList();renderThread();$('messageText').focus();}
+function renderEmployeeSuggestions(){
+ const root=$('employeeSearchResults');if(!root)return;const q=$('dmEmployeeSearch').value.trim();root.innerHTML='';if(!q){root.hidden=true;return;}
+ const matches=employees.map(e=>({e,score:employeeScore(e,q)})).filter(x=>x.e.chatId&&x.score>=35).sort((a,b)=>b.score-a.score).slice(0,8);
+ if(!matches.length){root.hidden=false;root.innerHTML='<div class="recipient-result"><strong>Не найдено</strong><span>Добавьте сотрудника в справочник или уточните запрос.</span></div>';return;}
+ root.hidden=false;matches.forEach(({e})=>{const b=makeNode('button','recipient-result'),name=makeNode('strong','',displayEmployee(e)),meta=makeNode('span','',[e.group,e.position,e.chatId].filter(Boolean).join(' · '));b.append(name,meta);b.onclick=()=>{selectConversation(e.chatId,e);$('dmEmployeeSearch').value='';root.hidden=true;};root.append(b);});
+}
+function macroText(m){const e=activeEmployee||employees.find(x=>x.chatId===activeChatId)||{};return String(m.text||'').replaceAll('{имя}',e.firstName||displayEmployee(e)).replaceAll('{фамилия}',e.surname||'').replaceAll('{отдел}',e.group||'').replaceAll('{должность}',e.position||'');}
+function renderMacroSelect(){const el=$('messageMacro');if(!el)return;const old=el.value;el.innerHTML='<option value="">Выберите шаблон…</option>'+macroItems.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.title)+'</option>').join('');if(macroItems.some(m=>m.id===old))el.value=old;}
+async function loadMacros(){try{const d=await(await fetch('/api/macros')).json();macroItems=Array.isArray(d.macros)&&d.macros.length?d.macros:defaultMacros.map(x=>({...x}));if(!d.macros?.length)await post('/api/macros',{macros:macroItems});renderMacroSelect();}catch(e){macroItems=defaultMacros.map(x=>({...x}));renderMacroSelect();log('Не удалось загрузить шаблоны: '+e.message,'error');}}
+async function loadConversations(){try{const d=await(await fetch('/api/conversations')).json();conversationMessages=Array.isArray(d.messages)?d.messages:[];renderConversationList();renderThread();}catch(e){log('Не удалось загрузить историю диалогов: '+e.message,'error');}}
+function insertSelectedMacro(){const m=macroItems.find(x=>x.id===$('messageMacro').value);if(!m)return alert('Сначала выберите шаблон.');$('messageText').value=macroText(m);$('messageText').focus();previews();}
+function openMacroEditor(){const root=$('macroEditorList');root.innerHTML='';macroItems.forEach((m,i)=>{const row=makeNode('div','macro-editor-item'),title=document.createElement('input'),body=document.createElement('textarea'),del=makeNode('button','btn danger small','Удалить');title.value=m.title;body.value=m.text;title.setAttribute('aria-label','Название шаблона');body.setAttribute('aria-label','Текст шаблона');title.oninput=()=>m.title=title.value;body.oninput=()=>m.text=body.value;del.onclick=()=>{macroItems.splice(i,1);openMacroEditor();};row.append(title,body,del);root.append(row);});$('macroModal').hidden=false;}
+async function saveMacroEditor(){macroItems=macroItems.filter(x=>x.title.trim()&&x.text.trim());try{await post('/api/macros',{macros:macroItems});$('macroModal').hidden=true;renderMacroSelect();log('Шаблоны сообщений сохранены','success');}catch(e){alert('Не удалось сохранить шаблоны: '+e.message);}}
+async function send(){
+ const id=activeChatId||$('chatId').value.trim(),raw=$('messageText').value.trim();if(!id)return alert('Сначала найдите сотрудника в справочнике или выберите диалог.');if(!raw)return alert('Введите текст сообщения.');
+ const p=parse(raw),b=$('btnSend');let keyboard;try{keyboard=getKeyboard(dmKeyboardRows);}catch(e){alert(e.message);return;}b.disabled=true;b.textContent='Отправка…';
+ try{const q={chatId:id,text:p.text};if(p.format)q.format=JSON.stringify(p.format);if(keyboard)q.inlineKeyboardMarkup=JSON.stringify(keyboard);const d=await api('messages/sendText',q),item={direction:'outgoing',chatId:id,text:p.text,format:p.format,msgId:d.msgId||'',timestamp:new Date().toISOString()};conversationMessages.push(item);await persistConversation(item);selectConversation(id);$('messageText').value='';previews();log('Сообщение отправлено: '+conversationTitle(id)+' · '+(d.msgId||'без ID'),'success');}
+ catch(e){log('Ошибка отправки: '+e.message,'error');alert(e.message);}finally{b.disabled=false;b.textContent='Отправить ↗';}
+}
+async function poll(){
+ const d=await api('events/get',{lastEventId,pollTime:25});for(const e of (d.events||[])){lastEventId=Math.max(lastEventId,Number(e.eventId)||0);if(!['newMessage','NEW_MESSAGE'].includes(e.type))continue;const p=e.payload||e,msg=p.message||p,id=(p.chat&&p.chat.chatId)||(p.from&&p.from.userId)||p.chatId||'',textValue=msg.text||p.text||(msg.body&&msg.body.text)||'';if(!id||!textValue)continue;const from=(p.from&&(p.from.firstName||p.from.nick||p.from.userId))||'Сотрудник',item={direction:'incoming',chatId:id,text:textValue,from,eventId:String(e.eventId||''),msgId:String(msg.msgId||p.msgId||''),timestamp:new Date().toISOString()};conversationMessages.push(item);await persistConversation(item);if(!activeChatId)selectConversation(id);else{renderConversationList();if(activeChatId===id)renderThread();}}
+}
+function add(o){
+ const item={direction:o.direction==='incoming'?'incoming':'outgoing',chatId:String(o.chatId||''),text:String(o.text||''),from:o.from||'',timestamp:(o.time instanceof Date?o.time:new Date()).toISOString(),msgId:o.msgId||'',eventId:o.eventId||''};
+ const exists=(item.eventId&&conversationMessages.some(x=>x.eventId===item.eventId))||(item.msgId&&conversationMessages.some(x=>x.msgId===item.msgId));if(!exists){conversationMessages.push(item);persistConversation(item);}
+ renderConversationList();if(activeChatId===item.chatId)renderThread();
+ if($('messages')){const a=makeNode('article','msg '+item.direction),meta=makeNode('div','meta',(item.from||(item.direction==='incoming'?'Сотрудник':'Вы'))+' · '+item.chatId+' · '+new Date(item.timestamp).toLocaleTimeString()),body=makeNode('div','msgbody',item.text);a.append(meta,body);if($('messages').querySelector('.empty'))$('messages').innerHTML='';$('messages').prepend(a);}
+}
+function startPoll(){if(isPolling)return;isPolling=true;$('btnPoll').innerHTML='<svg class="icon"><use href="#stop"/></svg>Остановить приём';$('btnPoll').className='btn danger';$('messengerPollStatus').textContent='Получаем ответы…';$('btnMessengerPoll').textContent='■ Остановить входящие';log('Приём входящих событий запущен');(async()=>{while(isPolling){try{await poll();}catch(e){if(!isPolling)break;log('Ошибка приёма: '+e.message,'error');$('messengerPollStatus').textContent='Ошибка: '+e.message;await wait(3000);}}})();$('messengerPollStatus').textContent='Приём активен';}
+function stopPoll(){isPolling=false;$('btnPoll').innerHTML='<svg class="icon"><use href="#play"/></svg>Запустить приём';$('btnPoll').className='btn success';$('messengerPollStatus').textContent='Приём выключен';$('btnMessengerPoll').textContent='▶ Включить входящие';log('Приём входящих событий остановлен');}
+async function saveEmployeeForm(){
+ const chatId=$('employeeChatId').value.trim();if(!chatId)return alert('Для отправки сообщений укажите VK Teams ID / Chat ID. Остальные поля можно заполнить позднее.');
+ const id=$('employeeId').value||('emp_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7)),e={id,surname:$('employeeSurname').value.trim(),firstName:$('employeeFirstName').value.trim(),patronymic:$('employeePatronymic').value.trim(),position:$('employeePosition').value.trim(),group:$('employeeGroup').value.trim(),chatId,email:$('employeeEmail').value.trim(),notes:$('employeeNotes').value.trim()};
+ const idx=employees.findIndex(x=>x.id===id);if(idx>=0)employees[idx]=e;else employees.push(e);hideEmployeeForm();await saveEmployees();renderEmployeeSuggestions();renderConversationList();
+}
+function showEmployeeForm(e={}){$('employeeForm').hidden=false;$('employeeId').value=e.id||'';$('employeeSurname').value=e.surname||'';$('employeeFirstName').value=e.firstName||'';$('employeePatronymic').value=e.patronymic||'';$('employeePosition').value=e.position||'';$('employeeGroup').value=e.group||'';$('employeeChatId').value=e.chatId||'';$('employeeEmail').value=e.email||'';$('employeeNotes').value=e.notes||'';$('employeeSurname').focus();const t=$('employeeDialogTitle');if(t)t.textContent=e.id?'Редактирование сотрудника':'Новый сотрудник';}
+function initMessenger(){
+ $('dmEmployeeSearch').addEventListener('input',renderEmployeeSuggestions);$('conversationSearch').addEventListener('input',renderConversationList);
+ $('btnNewDialog').onclick=()=>$('dmEmployeeSearch').focus();$('btnMessengerPoll').onclick=()=>isPolling?stopPoll():startPoll();
+ $('btnChatRefresh').onclick=loadConversations;$('btnMacroInsert').onclick=insertSelectedMacro;$('btnMacroManage').onclick=openMacroEditor;
+ $('btnMacroClose').onclick=$('btnMacroCancel').onclick=()=>$('macroModal').hidden=true;
+ $('btnMacroAdd').onclick=()=>{const title=$('newMacroTitle').value.trim(),textValue=$('newMacroText').value.trim();if(!title||!textValue)return alert('Укажите название и текст шаблона.');macroItems.push({id:'macro_'+Date.now().toString(36),title,text:textValue});$('newMacroTitle').value='';$('newMacroText').value='';openMacroEditor();};
+ $('btnMacroSave').onclick=saveMacroEditor;$('macroModal').addEventListener('click',e=>{if(e.target===$('macroModal'))$('macroModal').hidden=true;});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('macroModal').hidden)$('macroModal').hidden=true;});
+ $('messageText').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();send();}});
+ loadConversations();loadMacros();renderEmployeeSuggestions();
+}
+initMessenger();
