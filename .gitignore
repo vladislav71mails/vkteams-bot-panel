@@ -1,4 +1,5 @@
 # Local secrets and runtime files
+*.local.json
 config.local.json
 *.local.json.bak
 *.tmp
