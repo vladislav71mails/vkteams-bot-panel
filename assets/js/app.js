@@ -205,7 +205,7 @@ async function saveKnownChats(){try{await post('/api/chats',{chats:knownChats});
 async function saveShiftWorkspaces(){try{await post('/api/workspaces',{workspaces:shiftWorkspaces});}catch(e){log('Не удалось сохранить рабочие пространства: '+e.message,'error');}}
 async function saveAutomationTriggers(){try{await post('/api/triggers',{triggers:automationTriggers});}catch(e){log('Не удалось сохранить триггеры: '+e.message,'error');}}
 async function loadExtendedData(){
- try{const [c,w,t]=await Promise.all([fetch('/api/chats').then(r=>r.json()),fetch('/api/workspaces').then(r=>r.json()),fetch('/api/triggers').then(r=>r.json())]);knownChats=Array.isArray(c.chats)?c.chats:[];shiftWorkspaces=Array.isArray(w.workspaces)?w.workspaces:[];automationTriggers=Array.isArray(t.triggers)?t.triggers:[];renderConversationList();renderWorkspaceUI();renderTriggerList();renderMacroSelect();}
+ try{const [c,w,t]=await Promise.all([fetch('/api/chats').then(r=>r.json()),fetch('/api/workspaces').then(r=>r.json()),fetch('/api/triggers').then(r=>r.json())]);const stored=Array.isArray(c.chats)?c.chats:[];knownChats=[...stored,...knownChats.filter(x=>!stored.some(y=>y.chatId===x.chatId))];shiftWorkspaces=Array.isArray(w.workspaces)?w.workspaces:[];automationTriggers=Array.isArray(t.triggers)?t.triggers:[];renderConversationList();renderWorkspaceUI();renderTriggerList();renderMacroSelect();}
  catch(e){log('Не удалось загрузить расширенные настройки: '+e.message,'error');}
 }
 function chatRecord(id){return knownChats.find(x=>x.chatId===id)||null;}
@@ -216,9 +216,12 @@ function conversationTitle(id){const e=employees.find(x=>x.chatId===id),c=chatRe
 function conversationAvatar(id){const e=employees.find(x=>x.chatId===id),c=chatRecord(id);return (e&&e.avatarUrl)||(c&&c.avatarUrl)||'';}
 function renderConversationList(){
  const root=$('dmConversations');if(!root)return;
- const options=$('knownChatOptions');if(options)options.innerHTML=knownChats.map(c=>'<option value="'+esc(c.chatId)+'">'+esc(c.title||c.chatId)+' · '+esc(c.type||'чат')+'</option>').join('');
  const q=empNorm($('conversationSearch')?.value||''),kind=$('chatKindFilter')?.value||'all',latest=new Map();
  conversationMessages.forEach(m=>{const prev=latest.get(m.chatId);if(!prev||new Date(m.timestamp)>new Date(prev.timestamp))latest.set(m.chatId,m);});
+ let registryChanged=false;
+ latest.forEach((m,id)=>{if(!chatRecord(id)){const employee=employees.find(e=>e.chatId===id);knownChats.push({chatId:id,title:m.chatTitle||(employee?displayEmployee(employee):id),type:m.chatType||'private',readEnabled:true,updatedAt:m.timestamp||new Date().toISOString(),avatarUrl:m.avatarUrl||employee?.avatarUrl||'',lastMessage:m.text||'',lastSender:m.senderName||m.from||''});registryChanged=true;}});
+ if(registryChanged)saveKnownChats();
+ const options=$('knownChatOptions');if(options)options.innerHTML=knownChats.map(c=>'<option value="'+esc(c.chatId)+'">'+esc(c.title||c.chatId)+' · '+esc(c.type||'чат')+'</option>').join('');
  const ids=new Set([...knownChats.map(c=>c.chatId),...latest.keys()]);
  const rows=[...ids].map(id=>({id,c:chatRecord(id),m:latest.get(id)})).filter(x=>(kind==='all'||(x.c?.type||'private')===kind)&&(!q||empNorm(conversationTitle(x.id)+' '+x.id+' '+(x.m?.text||'')).includes(q))).sort((a,b)=>new Date(b.m?.timestamp||b.c?.updatedAt||0)-new Date(a.m?.timestamp||a.c?.updatedAt||0));
  root.innerHTML='';const count=$('knownChatCount');if(count)count.textContent=rows.length+' чатов';
