@@ -314,10 +314,15 @@ async function executeTriggers(kind,p,chatId,user){
  return completed;
 }
 async function processCallbackEvent(e,p,chatId,user){
- p=p.callbackQuery||p.callback_query||p;const queryId=String(p.queryId||p.query_id||p.id||''),data=String(p.callbackData||p.callback_data||p.data||'');
- const n=await executeTriggers('callback',p,chatId,user);
- if(queryId){try{await api('messages/answerCallbackQuery',{queryId,text:n?'Действие выполнено':'Действие принято'});}catch(err){log('Не удалось подтвердить нажатие кнопки: '+err.message,'error');}}
- if(!n&&data==='assistant:help'&&chatId){await api('messages/sendText',{chatId,text:'Я могу помочь с диалогами, сменами, групповыми чатами и рабочими триггерами. Напишите /help, чтобы увидеть команды.'});}
+ p=p.callbackQuery||p.callback_query||p;const queryId=String(p.queryId||p.query_id||p.id||''),data=String(p.callbackData||p.callback_data||p.data||''),eventId=String(e.eventId||'');
+ const duplicate=eventId&&conversationMessages.some(x=>x.eventId===eventId);let completed=0;
+ if(!duplicate){
+  const item={direction:'incoming',chatId,text:'Нажата кнопка: '+(data||'без кода'),from:profileName(user)||'Сотрудник',senderName:profileName(user)||'Сотрудник',senderId:String(user.userId||user.user_id||user.id||''),eventType:e.type||'callbackQuery',eventId,timestamp:new Date().toISOString()};
+  if(eventId){conversationMessages.push(item);await persistConversation(item);}
+  completed=await executeTriggers('callback',p,chatId,user);
+ }
+ if(queryId){try{await api('messages/answerCallbackQuery',{queryId,text:duplicate?'Действие уже обработано':completed?'Действие выполнено':'Действие принято'});}catch(err){log('Не удалось подтвердить нажатие кнопки: '+err.message,'error');}}
+ if(!duplicate&&data.startsWith('assistant:')&&chatId){const command=data.slice(10),count=knownChats.length,groups=knownChats.filter(c=>c.type==='group').length,channels=knownChats.filter(c=>c.type==='channel').length;const answer=command==='chats'?'Сейчас я вижу '+count+' чатов: '+groups+' групповых и '+channels+' каналов.':command==='status'?'Бот принимает события и готов отправлять сообщения в доступные чаты.':'Я умею принимать личные и групповые сообщения, отвечать на кнопки, запускать автоматические сценарии и отправлять сообщения в личные и групповые чаты.';await api('messages/sendText',{chatId,text:answer});}
 }
 async function poll(){
  const d=await api('events/get',{lastEventId,pollTime:25});
@@ -326,7 +331,7 @@ async function poll(){
   const isMessage=type==='newmessage'||type==='new_message',isCallback=type==='callbackquery'||type==='callback_query';
   const info=ensureChat(p,e.type||'');
   if(info&&info.userId&&!info.sender)info.sender=profileName(user);
-  if(info&&info.userId&&info.item.type==='private'&&(!info.item.avatarUrl||!info.item.title||info.item.title===info.item.chatId))hydrateProfile(info.item.chatId,info.userId,user);
+  if(info&&info.item.type==='private'&&(!info.item.avatarUrl||!user.firstName&&!user.first_name))hydrateProfile(info.item.chatId,info.userId||info.item.chatId,user);
   if(!chatId)continue;
   const record=chatRecord(chatId);
   if(isCallback){
@@ -345,13 +350,13 @@ async function poll(){
   const emp=record?.type==='private'?employees.find(x=>x.chatId===chatId):null;
   let profileChanged=false;
   if(emp){if(userId&&emp.userId!==userId){emp.userId=userId;profileChanged=true;}if(user.firstName||user.first_name){emp.firstName=user.firstName||user.first_name;profileChanged=true;}if(user.lastName||user.last_name){emp.surname=user.lastName||user.last_name;profileChanged=true;}if(avatar&&emp.avatarUrl!==avatar){emp.avatarUrl=avatar;profileChanged=true;}}
-  else if(record?.type==='private'&&sender&&userId){employees.push({id:'vk_'+userId,chatId,userId,surname:user.lastName||user.last_name||'',firstName:user.firstName||user.first_name||sender,patronymic:'',position:'',group:'',email:user.nick||'',notes:'',avatarUrl:avatar});profileChanged=true;}
+  else if(record?.type==='private'&&senderName){const resolvedId=userId||chatId;employees.push({id:'vk_'+resolvedId,chatId,userId:resolvedId,surname:user.lastName||user.last_name||'',firstName:user.firstName||user.first_name||senderName,patronymic:'',position:'',group:'',email:user.nick||'',notes:'',avatarUrl:avatar});profileChanged=true;}
   if(profileChanged)await saveEmployees();
   const item={direction:'incoming',chatId,text:textValue,from:sender,senderName:sender,senderId:userId,avatarUrl:avatar,chatTitle:record?.title||'',chatType:record?.type||'unknown',eventType:e.type||'',eventId:String(e.eventId||''),msgId:String(msg.msgId||msg.msg_id||p.msgId||''),timestamp:msg.timestamp?new Date(Number(msg.timestamp)>1e12?Number(msg.timestamp):Number(msg.timestamp)*1000).toISOString():new Date().toISOString()};
-  if(!(item.eventId&&conversationMessages.some(x=>x.eventId===item.eventId))&&!(item.msgId&&conversationMessages.some(x=>x.msgId===item.msgId))){conversationMessages.push(item);await persistConversation(item);}
-  await executeTriggers('message',p,chatId,user);
+  const duplicate=(item.eventId&&conversationMessages.some(x=>x.eventId===item.eventId))||(item.msgId&&conversationMessages.some(x=>x.msgId===item.msgId));
+  if(!duplicate){conversationMessages.push(item);await persistConversation(item);await executeTriggers('message',p,chatId,user);}
   if(!activeChatId)selectConversation(chatId);else{renderConversationList();if(activeChatId===chatId)renderThread();}
-  if(record?.type==='private'&&/^\/?help\b/i.test(textValue)){await api('messages/sendText',{chatId,text:'Команды бота: /help — возможности; /status — проверить связь. Для действий используйте кнопки под сообщениями.'});}
+  if(!duplicate&&record?.type==='private'&&(/^(\/?help|помощь|что ты умеешь)\b/i.test(textValue))){const kb=[[{text:'Возможности',callbackData:'assistant:help',style:'primary'},{text:'Мои чаты',callbackData:'assistant:chats',style:'primary'}],[{text:'Статус бота',callbackData:'assistant:status',style:'base'}]];await api('messages/sendText',{chatId,text:'Я помощник VK Teams. Могу отвечать на сообщения, выполнять настроенные триггеры и отправлять сообщения в личные и групповые чаты. Выберите действие:',inlineKeyboardMarkup:JSON.stringify(kb)});}
  }
 }
 function renderWorkspaceUI(){
