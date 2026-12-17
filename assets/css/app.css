@@ -132,3 +132,5 @@ body:has(.employee-form:not([hidden])):before{content:"";position:fixed;inset:0;
 .assistant-composer input{margin:0;flex:1;min-width:0}
 .assistant-card>.hint{margin:10px 0 0}
 @media(max-width:700px){.workspace-members{grid-template-columns:1fr}.workspace-create-grid{grid-template-columns:1fr}.trigger-row{display:grid}.macro-action-controls{grid-template-columns:1fr}.assistant-thread{max-height:none}.assistant-message{max-width:96%}.chat-header-actions .btn{padding:6px 7px;font-size:9px}}
+
+.trigger-status{font-size:10px;font-weight:700;color:#15803d}.trigger-status.disabled{color:#9a6700}
