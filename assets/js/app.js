@@ -394,7 +394,7 @@ function renderTriggerList(){
 async function createTrigger(){
  const title=$('triggerTitle').value.trim(),event=$('triggerEvent').value,targetChatId=$('triggerTargetChatId').value.trim(),message=$('triggerMessage').value.trim();
  if(!title||!targetChatId||!message)return alert('Заполните название, адресата и текст сообщения.');
- const id='tr_'+Date.now().toString(36),callbackData=$('triggerCallbackData').value.trim()||'trigger:'+id;
+ const id='tr_'+Date.now().toString(36),callbackData=$('triggerCallbackData').value.trim()||'trigger:'+id;if(callbackData.length>64)return alert('Код callback-кнопки не должен превышать 64 символа.');
  automationTriggers.push({id,title,event,chatId:$('triggerChatId').value.trim(),contains:$('triggerContains').value.trim(),callbackData,targetChatId,message,enabled:true});
  await saveAutomationTriggers();['triggerTitle','triggerChatId','triggerContains','triggerCallbackData','triggerTargetChatId','triggerMessage'].forEach(x=>$(x).value='');renderTriggerList();renderMacroSelect();log('Создан триггер «'+title+'»','success');
 }
