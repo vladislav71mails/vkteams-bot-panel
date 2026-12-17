@@ -328,6 +328,7 @@ async function executeTriggers(kind,p,chatId,user){
   return completed;
 }
 async function respondAssistantInChat(chatId,textValue){
+ await loadCoordinatorConfig();
  const q=String(textValue||'').toLocaleLowerCase('ru'),count=knownChats.length,groups=knownChats.filter(c=>c.type==='group').length,channels=knownChats.filter(c=>c.type==='channel').length;
  let answer='Спасибо за сообщение! Выберите нужный пункт меню — я покажу информацию или выполню доступное действие.';
  if(/статус|работаешь|подключен/.test(q))answer='Я на связи: могу принимать сообщения и выполнять настроенные действия.';
@@ -465,7 +466,7 @@ function initExtendedFeatures(){
  const menuAdd=$('btnPrivateMenuAdd');if(menuAdd)menuAdd.onclick=addPrivateMenuItem;const menuSave=$('btnPrivateMenuSave');if(menuSave)menuSave.onclick=savePrivateMenu;const menuReset=$('btnPrivateMenuReset');if(menuReset)menuReset.onclick=()=>{if(!confirm('Восстановить стандартное меню?'))return;coordinatorConfig.privateMenu=defaultPrivateMenu.map(x=>({...x}));renderPrivateMenu();};
  const capAdd=$('btnCapabilityAdd');if(capAdd)capAdd.onclick=addCoordinatorCapability;const profileAdd=$('btnProfileAdd');if(profileAdd)profileAdd.onclick=addCoordinatorProfile;const tableAdd=$('btnTableAdd');if(tableAdd)tableAdd.onclick=addCoordinatorTable;const ruleAdd=$('btnRuleAdd');if(ruleAdd)ruleAdd.onclick=addCoordinatorRule;const configSave=$('btnAssistantConfigSave');if(configSave)configSave.onclick=saveCoordinatorConfig;loadCoordinatorConfig();
 }
-let coordinatorConfig={capabilities:[],profiles:[],rules:[],privateMenu:[]},coordinatorTables=[];
+let coordinatorConfig={capabilities:[],profiles:[],rules:[],privateMenu:[]},coordinatorTables=[];let coordinatorConfigReady=false,coordinatorConfigPromise=null;
 const defaultPrivateMenu=[{id:'help',label:'Возможности',action:'help',response:'Я могу показывать доступные команды, помогать с чатами и выполнять настроенные действия.'},{id:'chats',label:'Мои чаты',action:'chats',response:'Откройте список диалогов в панели.'},{id:'status',label:'Статус бота',action:'status',response:'Бот на связи и готов принимать сообщения.'}];
 
 function renderPrivateMenu(){
@@ -484,7 +485,7 @@ function renderPrivateMenu(){
 function addPrivateMenuItem(){coordinatorConfig.privateMenu.push({id:'menu_'+Date.now().toString(36),label:'Новая кнопка',action:'reply',response:'Введите ответ пользователю'});renderPrivateMenu();}
 async function savePrivateMenu(){coordinatorConfig.privateMenu=coordinatorConfig.privateMenu.filter(x=>String(x.label||'').trim()).map(x=>({...x,label:String(x.label).trim().slice(0,40),response:String(x.response||'').slice(0,2000),url:String(x.url||'').trim()}));await saveCoordinatorConfig();renderPrivateMenu();}
 
-async function loadCoordinatorConfig(){try{const [c,t]=await Promise.all([getJson('/api/assistant-config'),getJson('/api/assistant-tables')]);coordinatorConfig=c.config||coordinatorConfig;coordinatorTables=t.tables||[];renderCoordinatorConfig();renderPrivateMenu();}catch(e){log('Не удалось загрузить настройки Помощника бота: '+e.message,'error');}}
+async function loadCoordinatorConfig(){if(coordinatorConfigReady)return;if(coordinatorConfigPromise)return coordinatorConfigPromise;coordinatorConfigPromise=(async()=>{try{const [c,t]=await Promise.all([getJson('/api/assistant-config'),getJson('/api/assistant-tables')]);coordinatorConfig=c.config||coordinatorConfig;coordinatorTables=t.tables||[];renderCoordinatorConfig();renderPrivateMenu();coordinatorConfigReady=true;}catch(e){log('Не удалось загрузить настройки Помощника бота: '+e.message,'error');}})();return coordinatorConfigPromise;}
 async function saveCoordinatorConfig(){try{await post('/api/assistant-config',{config:coordinatorConfig});await post('/api/assistant-tables',{tables:coordinatorTables});log('Настройки Помощника бота сохранены','success');renderCoordinatorConfig();}catch(e){alert('Не удалось сохранить настройки: '+e.message);}}
 function configRow(title,meta,onDelete){const row=makeNode('div','config-row'),copy=makeNode('div','config-row-copy'),strong=makeNode('strong','',title),small=makeNode('small','',meta),del=makeNode('button','btn danger small','Удалить');copy.append(strong,small);del.type='button';del.onclick=onDelete;row.append(copy,del);return row;}
 function renderCoordinatorConfig(){
