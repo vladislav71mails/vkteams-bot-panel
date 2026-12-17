@@ -184,7 +184,7 @@ let knownChats=[],shiftWorkspaces=[],automationTriggers=[],workspaceSelection=ne
 function normalizedChatType(v){const x=String(v||'').toLowerCase();if(x.includes('channel'))return 'channel';if(x.includes('group')||x.includes('chat'))return 'group';if(x.includes('private')||x.includes('direct')||x.includes('user'))return 'private';return 'unknown';}
 function eventPayload(e){return e&&e.payload&&typeof e.payload==='object'?e.payload:e||{};}
 function eventChat(p){return p.chat||p.conversation||p.chatInfo||{};}
-function eventChatId(p){const c=eventChat(p);return String(c.chatId||c.chat_id||c.id||p.chatId||p.chat_id||p.conversationId||'').trim();}
+function eventChatId(p){const c=eventChat(p),u=eventUser(p);return String(c.chatId||c.chat_id||c.id||p.chatId||p.chat_id||p.conversationId||u.userId||u.user_id||u.id||'').trim();}
 function eventUser(p){return p.from||p.fromUser||p.user||p.sender||p.from_user||{};}
 function profileAvatar(u){const a=u.avatarUrl||u.avatar_url||u.avatar||u.photoUrl||u.photo_url||u.photo||u.picture||'';if(typeof a==='string'&&/^https?:\/\//i.test(a))return a; if(a&&typeof a==='object'){const v=a.url||a.href||a.src||'';if(/^https?:\/\//i.test(v))return v;}return '';}
 function profileName(u){return [u.firstName||u.first_name,u.lastName||u.last_name].filter(Boolean).join(' ').trim()||u.name||u.fullName||u.full_name||u.nick||u.username||u.userId||u.user_id||'';}
@@ -198,7 +198,6 @@ function ensureChat(p,eventType){
  if(userId)item.userId=userId;
  if(sender)item.lastSender=sender;
  item.lastEventType=eventType||'';
- if(p.text||p.message?.text)item.lastMessage=String(p.text||p.message.text).slice(0,240);
  saveKnownChats();
  return {item,user:u,userId,sender,avatar};
 }
@@ -329,7 +328,7 @@ async function poll(){
   if(!chatId)continue;
   const record=chatRecord(chatId);
   if(isCallback){
-   if(record?.readEnabled!==false)await processCallbackEvent(e,p,chatId,user);
+   if(record?.readEnabled!==false)await processCallbackEvent(e,p,chatId,user);else{const queryId=String(p.queryId||p.query_id||'');if(queryId)try{await api('messages/answerCallbackQuery',{queryId,text:'Чтение и действия в этом чате отключены'});}catch(err){log('Не удалось подтвердить callback: '+err.message,'error');}}
    renderConversationList();continue;
   }
   if(!isMessage){
@@ -350,7 +349,7 @@ async function poll(){
   if(!(item.eventId&&conversationMessages.some(x=>x.eventId===item.eventId))&&!(item.msgId&&conversationMessages.some(x=>x.msgId===item.msgId))){conversationMessages.push(item);await persistConversation(item);}
   await executeTriggers('message',p,chatId,user);
   if(!activeChatId)selectConversation(chatId);else{renderConversationList();if(activeChatId===chatId)renderThread();}
-  if(chatId===String(userId)&&/^\/?help\b/i.test(textValue)){await api('messages/sendText',{chatId,text:'Команды бота: /help — возможности; /status — проверить связь. Для действий используйте кнопки под сообщениями.'});}
+  if(record?.type==='private'&&/^\/?help\b/i.test(textValue)){await api('messages/sendText',{chatId,text:'Команды бота: /help — возможности; /status — проверить связь. Для действий используйте кнопки под сообщениями.'});}
  }
 }
 function renderWorkspaceUI(){
