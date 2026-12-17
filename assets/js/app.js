@@ -317,7 +317,7 @@ async function executeTriggers(kind,p,chatId,user){
  let completed=0;
  if(kind==='callback'&&!matches.length)log('Нажата callback-кнопка без подходящего триггера: '+data+' · '+sender,'error');
  for(const t of matches){
-  const msg=String(t.message||'').replaceAll('{имя}',firstName).replaceAll('{фамилия}',lastName).replaceAll('{отдел}',department).replaceAll('{должность}',position).replaceAll('{сотрудник}',sender).replaceAll('{кнопка}',buttonText).replaceAll('{действие}',t.title).replaceAll('{чат}',chat?.title||chatId);
+  const actionButton=String(p.buttonText||p.button_text||t.title||buttonText);const msg=String(t.message||'').replaceAll('{имя}',firstName).replaceAll('{фамилия}',lastName).replaceAll('{отдел}',department).replaceAll('{должность}',position).replaceAll('{сотрудник}',sender).replaceAll('{кнопка}',actionButton).replaceAll('{действие}',t.title).replaceAll('{чат}',chat?.title||chatId);
   try{await api('messages/sendText',{chatId:t.targetChatId,text:msg});completed++;log('Триггер выполнен: '+t.title+' · '+sender+' → '+t.targetChatId,'success');}
   catch(e){log('Ошибка триггера «'+t.title+'»: '+e.message,'error');}
  }
