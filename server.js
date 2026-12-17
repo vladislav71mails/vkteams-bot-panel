@@ -3,7 +3,7 @@ const http=require('node:http'),https=require('node:https'),fs=require('node:fs'
 const {URL}=require('node:url');
 const HOST=process.env.HOST||'127.0.0.1',PORT=Number(process.env.PORT||8765);
 const DEFAULT_API='https://myteam.mail.ru/bot/v1',FILE=path.join(__dirname,'config.local.json'),EMPLOYEES_FILE=path.join(__dirname,'employees.local.json'),CONVERSATIONS_FILE=path.join(__dirname,'conversations.local.json'),MACROS_FILE=path.join(__dirname,'macros.local.json'),CHATS_FILE=path.join(__dirname,'chats.local.json'),WORKSPACES_FILE=path.join(__dirname,'workspaces.local.json'),TRIGGERS_FILE=path.join(__dirname,'triggers.local.json');
-const APP_VERSION='2026.12.17-messenger-fix-1';
+const APP_VERSION='2026.12.17-trigger-editor-2';
 const ALLOWED=new Set(['self/get','messages/sendText','events/get','chats/getInfo','messages/answerCallbackQuery']);
 function validBase(s){try{const u=new URL(s);return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password;}catch{return false;}}
 function settings(){try{const x=JSON.parse(fs.readFileSync(FILE,'utf8'));return {token:String(x.token||''),apiBase:validBase(x.apiBase)?x.apiBase.replace(/\/+$/,''):DEFAULT_API,broadcastDomain:String(x.broadcastDomain||''),broadcastDelay:Math.min(10000,Math.max(50,Number(x.broadcastDelay)||250))};}catch{return {token:'',apiBase:DEFAULT_API,broadcastDomain:'',broadcastDelay:250};}}
