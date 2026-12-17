@@ -5,7 +5,9 @@ const TEMPLATE='#опрос\nУважаемые коллеги!\n\nЗапуск�
 function log(msg,type='info'){const d=document.createElement('div');d.className='logline '+type;d.textContent='['+new Date().toLocaleTimeString()+'] '+msg;$('log').prepend(d);while($('log').children.length>120)$('log').lastChild.remove();}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function domain(s){s=String(s||'').trim().replace(/^@+/,'');return s?'@'+s:'';}
-async function post(url,data){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}),j=await r.json();if(!r.ok||j.ok===false)throw Error(j.description||'Ошибка запроса');return j;}
+async function readJsonResponse(r,url){const raw=await r.text();let j;try{j=raw?JSON.parse(raw):{};}catch{throw Error((url||'Запрос')+': сервер вернул не JSON (HTTP '+r.status+'): '+raw.slice(0,180));}if(!r.ok||j.ok===false)throw Error((j.description||j.error||'Ошибка запроса')+' (HTTP '+r.status+', '+(url||'API')+')');return j;}
+async function getJson(url){const r=await fetch(url,{headers:{Accept:'application/json'}});return readJsonResponse(r,url);}
+async function post(url,data){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(data)});return readJsonResponse(r,url);}
 async function api(method,params={}){const j=await post('/api/request',{method,params});if(!j.ok)throw Error(j.description||JSON.stringify(j));return j;}
 async function loadConfig(){try{const c=await(await fetch('/api/config')).json();$('apiUrl').value=c.apiBase;$('broadcastDomain').value=c.broadcastDomain;$('broadcastDelay').value=c.broadcastDelay;$('token').placeholder=c.configured?'Токен уже сохранён. Введите новый для замены.':'Введите токен бота';if(c.configured){const ok=await test();if(ok&&!isPolling)startPoll();}}catch(e){log('Не удалось загрузить настройки: '+e.message,'error');}}
 async function save(){try{const d={token:$('token').value.trim(),apiBase:$('apiUrl').value.trim(),broadcastDomain:domain($('broadcastDomain').value),broadcastDelay:$('broadcastDelay').value};await post('/api/settings',d);$('token').value='';$('broadcastDomain').value=d.broadcastDomain;log('Настройки сохранены локально','success');await loadConfig();}catch(e){log('Ошибка сохранения: '+e.message,'error');alert(e.message);}}
@@ -99,7 +101,7 @@ const defaultMacros=[
 ];
 function displayEmployee(e){return employeeFullName(e)||e.displayName||e.email||e.chatId||'Сотрудник';}
 function initials(s){return String(s||'?').trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toLocaleUpperCase('ru')||'?';}
-async function persistConversation(o){try{await post('/api/conversations',o);}catch(e){log('Не удалось сохранить историю диалога: '+e.message,'error');}}
+async function persistConversation(o){try{await post('/api/conversations',o);return true;}catch(e){log('Не удалось сохранить историю диалога: '+e.message,'error');return false;}}
 function messagesForChat(id){return conversationMessages.filter(x=>x.chatId===id).sort((a,b)=>new Date(a.timestamp)-new Date(b.timestamp));}
 function conversationTitle(id){const e=employees.find(x=>x.chatId===id);return e?displayEmployee(e):id;}
 function renderConversationList(){
@@ -126,8 +128,8 @@ function renderEmployeeSuggestions(){
 }
 function macroText(m){const e=activeEmployee||employees.find(x=>x.chatId===activeChatId)||{};return String(m.text||'').replaceAll('{имя}',e.firstName||displayEmployee(e)).replaceAll('{фамилия}',e.surname||'').replaceAll('{отдел}',e.group||'').replaceAll('{должность}',e.position||'');}
 function renderMacroSelect(){const el=$('messageMacro');if(!el)return;const old=el.value;el.innerHTML='<option value="">Выберите шаблон…</option>'+macroItems.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.title)+'</option>').join('');if(macroItems.some(m=>m.id===old))el.value=old;}
-async function loadMacros(){try{const d=await(await fetch('/api/macros')).json();macroItems=Array.isArray(d.macros)&&d.macros.length?d.macros:defaultMacros.map(x=>({...x}));if(!d.macros?.length)await post('/api/macros',{macros:macroItems});renderMacroSelect();}catch(e){macroItems=defaultMacros.map(x=>({...x}));renderMacroSelect();log('Не удалось загрузить шаблоны: '+e.message,'error');}}
-async function loadConversations(){try{const d=await(await fetch('/api/conversations')).json();conversationMessages=Array.isArray(d.messages)?d.messages:[];renderConversationList();renderThread();}catch(e){log('Не удалось загрузить историю диалогов: '+e.message,'error');}}
+async function loadMacros(){try{const d=await getJson('/api/macros');macroItems=Array.isArray(d.macros)&&d.macros.length?d.macros:defaultMacros.map(x=>({...x}));if(!d.macros?.length)await post('/api/macros',{macros:macroItems});renderMacroSelect();}catch(e){macroItems=defaultMacros.map(x=>({...x}));renderMacroSelect();log('Не удалось загрузить шаблоны: '+e.message,'error');}}
+async function loadConversations(){try{const d=await getJson('/api/conversations');conversationMessages=Array.isArray(d.messages)?d.messages:[];renderConversationList();renderThread();}catch(e){log('Не удалось загрузить историю диалогов: '+e.message,'error');}}
 function insertSelectedMacro(){const m=macroItems.find(x=>x.id===$('messageMacro').value);if(!m)return alert('Сначала выберите шаблон.');$('messageText').value=macroText(m);$('messageText').focus();previews();}
 function openMacroEditor(){const root=$('macroEditorList');root.innerHTML='';macroItems.forEach((m,i)=>{const row=makeNode('div','macro-editor-item'),title=document.createElement('input'),body=document.createElement('textarea'),del=makeNode('button','btn danger small','Удалить');title.value=m.title;body.value=m.text;title.setAttribute('aria-label','Название шаблона');body.setAttribute('aria-label','Текст шаблона');title.oninput=()=>m.title=title.value;body.oninput=()=>m.text=body.value;del.onclick=()=>{macroItems.splice(i,1);openMacroEditor();};row.append(title,body,del);root.append(row);});$('macroModal').hidden=false;}
 async function saveMacroEditor(){macroItems=macroItems.filter(x=>x.title.trim()&&x.text.trim());try{await post('/api/macros',{macros:macroItems});$('macroModal').hidden=true;renderMacroSelect();log('Шаблоны сообщений сохранены','success');}catch(e){alert('Не удалось сохранить шаблоны: '+e.message);}}
@@ -203,9 +205,9 @@ function ensureChat(p,eventType){
 }
 async function saveKnownChats(){try{await post('/api/chats',{chats:knownChats});}catch(e){log('Не удалось сохранить список чатов: '+e.message,'error');}}
 async function saveShiftWorkspaces(){try{await post('/api/workspaces',{workspaces:shiftWorkspaces});}catch(e){log('Не удалось сохранить рабочие пространства: '+e.message,'error');}}
-async function saveAutomationTriggers(){try{await post('/api/triggers',{triggers:automationTriggers});}catch(e){log('Не удалось сохранить триггеры: '+e.message,'error');}}
+async function saveAutomationTriggers(){try{await post('/api/triggers',{triggers:automationTriggers});return true;}catch(e){log('Не удалось сохранить триггеры: '+e.message,'error');return false;}}
 async function loadExtendedData(){
- try{const [c,w,t]=await Promise.all([fetch('/api/chats').then(r=>r.json()),fetch('/api/workspaces').then(r=>r.json()),fetch('/api/triggers').then(r=>r.json())]);const stored=Array.isArray(c.chats)?c.chats:[],merged=[...stored,...knownChats.filter(x=>!stored.some(y=>y.chatId===x.chatId))],hadLocalChats=merged.length>stored.length;knownChats=merged;extendedDataLoaded=true;shiftWorkspaces=Array.isArray(w.workspaces)?w.workspaces:[];automationTriggers=Array.isArray(t.triggers)?t.triggers:[];renderConversationList();if(hadLocalChats)saveKnownChats();renderWorkspaceUI();renderTriggerList();renderMacroSelect();if(pendingAutoStart&&!isPolling){pendingAutoStart=false;startPoll();}}
+ try{const [c,w,t]=await Promise.all([getJson('/api/chats'),getJson('/api/workspaces'),getJson('/api/triggers')]);const stored=Array.isArray(c.chats)?c.chats:[],merged=[...stored,...knownChats.filter(x=>!stored.some(y=>y.chatId===x.chatId))],hadLocalChats=merged.length>stored.length;knownChats=merged;extendedDataLoaded=true;shiftWorkspaces=Array.isArray(w.workspaces)?w.workspaces:[];automationTriggers=Array.isArray(t.triggers)?t.triggers:[];renderConversationList();if(hadLocalChats)saveKnownChats();renderWorkspaceUI();renderTriggerList();renderMacroSelect();if(pendingAutoStart&&!isPolling){pendingAutoStart=false;startPoll();}}
  catch(e){log('Не удалось загрузить расширенные настройки: '+e.message,'error');}
 }
 function chatRecord(id){return knownChats.find(x=>x.chatId===id)||null;}
@@ -308,13 +310,15 @@ async function send(){
  }catch(e){log('Ошибка отправки: '+e.message,'error');alert(e.message);}finally{b.disabled=false;b.textContent='Отправить ↗';}
 }
 async function executeTriggers(kind,p,chatId,user){
- p=p.callbackQuery||p.callback_query||p;const data=String(p.callbackData||p.callback_data||p.data||''),textValue=String((p.message||p).text||p.text||'').toLocaleLowerCase('ru'),sender=profileName(user)||'сотрудник',employee=employees.find(x=>x.chatId===chatId||x.userId===user.userId||x.userId===user.user_id)||{};
- const firstName=employee.firstName||user.firstName||user.first_name||sender.split(' ')[0]||sender,lastName=employee.surname||user.lastName||user.last_name||sender.split(' ').slice(1).join(' '),department=employee.group||'',position=employee.position||'';
- const matches=automationTriggers.filter(t=>t.enabled!==false&&t.event===kind&&(!t.chatId||t.chatId===chatId)&&(kind==='callback'?(t.callbackData===data||data==='trigger:'+t.id):(!t.contains||textValue.includes(t.contains.toLocaleLowerCase('ru')))));
+ p=p.callbackQuery||p.callback_query||p;user=user||p.from||p.from_||p.user||{};
+ const data=String(p.callbackData||p.callback_data||p.data||''),textValue=String((p.message||p).text||p.text||'').toLocaleLowerCase('ru'),sender=profileName(user)||'Сотрудник',employee=employees.find(x=>x.chatId===chatId||x.userId===user.userId||x.userId===user.user_id||x.userId===user.id)||{},chat=chatRecord(chatId);
+ const firstName=employee.firstName||user.firstName||user.first_name||sender.split(' ')[0]||sender,lastName=employee.surname||user.lastName||user.last_name||sender.split(' ').slice(1).join(' '),department=employee.group||'',position=employee.position||'',buttonText=String(p.buttonText||p.button_text||p.text||data||'Кнопка');
+ const matches=automationTriggers.filter(t=>t.enabled!==false&&t.event===kind&&(!t.chatId||t.chatId===chatId)&&(kind==='callback'?(data===('trigger:'+t.id)||data===t.callbackData||data===t.id):(!t.contains||textValue.includes(t.contains.toLocaleLowerCase('ru')))));
  let completed=0;
+ if(kind==='callback'&&!matches.length)log('Нажата callback-кнопка без подходящего триггера: '+data+' · '+sender,'error');
  for(const t of matches){
-  const msg=String(t.message||'').replaceAll('{имя}',firstName).replaceAll('{фамилия}',lastName).replaceAll('{отдел}',department).replaceAll('{должность}',position);
-  try{await api('messages/sendText',{chatId:t.targetChatId,text:msg});completed++;log('Триггер выполнен: '+t.title+' → '+t.targetChatId,'success');}
+  const msg=String(t.message||'').replaceAll('{имя}',firstName).replaceAll('{фамилия}',lastName).replaceAll('{отдел}',department).replaceAll('{должность}',position).replaceAll('{сотрудник}',sender).replaceAll('{кнопка}',buttonText).replaceAll('{действие}',t.title).replaceAll('{чат}',chat?.title||chatId);
+  try{await api('messages/sendText',{chatId:t.targetChatId,text:msg});completed++;log('Триггер выполнен: '+t.title+' · '+sender+' → '+t.targetChatId,'success');}
   catch(e){log('Ошибка триггера «'+t.title+'»: '+e.message,'error');}
  }
  return completed;
@@ -329,14 +333,13 @@ async function respondAssistantInChat(chatId,textValue){
  await api('messages/sendText',{chatId,text:answer,inlineKeyboardMarkup:JSON.stringify(kb)});
 }
 async function processCallbackEvent(e,p,chatId,user){
- p=p.callbackQuery||p.callback_query||p;const queryId=String(p.queryId||p.query_id||p.id||''),data=String(p.callbackData||p.callback_data||p.data||''),eventId=String(e.eventId||'');
- const duplicate=eventId&&conversationMessages.some(x=>x.eventId===eventId);let completed=0;
+ p=p.callbackQuery||p.callback_query||p;user=user||eventUser(p);const queryId=String(p.queryId||p.query_id||p.id||''),data=String(p.callbackData||p.callback_data||p.data||''),eventId=String(e.eventId||e.event_id||''),dedupeKey=eventId||queryId;
+ const duplicate=!!dedupeKey&&conversationMessages.some(x=>String(x.eventId||x.msgId||'')===dedupeKey);let completed=0;
  if(!duplicate){
-  const item={direction:'incoming',chatId,text:'Нажата кнопка: '+(data||'без кода'),from:profileName(user)||'Сотрудник',senderName:profileName(user)||'Сотрудник',senderId:String(user.userId||user.user_id||user.id||''),eventType:e.type||'callbackQuery',eventId,timestamp:new Date().toISOString()};
-  if(eventId){conversationMessages.push(item);await persistConversation(item);}
-  completed=await executeTriggers('callback',p,chatId,user);
+  const sender=profileName(user)||'Сотрудник',item={direction:'incoming',chatId,text:'Нажата кнопка: '+(data||'без кода'),from:sender,senderName:sender,senderId:String(user.userId||user.user_id||user.id||''),eventType:e.type||'callbackQuery',eventId:dedupeKey,timestamp:new Date().toISOString()};
+  conversationMessages.push(item);await persistConversation(item);completed=await executeTriggers('callback',p,chatId,user);
  }
- if(queryId){try{await api('messages/answerCallbackQuery',{queryId,text:duplicate?'Действие уже обработано':completed?'Действие выполнено':'Действие принято'});}catch(err){log('Не удалось подтвердить нажатие кнопки: '+err.message,'error');}}
+ if(queryId){try{await api('messages/answerCallbackQuery',{queryId,text:duplicate?'Действие уже обработано':completed?'Уведомление отправлено':'Нажатие получено, подходящий триггер не найден'});}catch(err){log('Не удалось подтвердить нажатие кнопки: '+err.message,'error');}}
  if(!duplicate&&data.startsWith('assistant:')&&chatId){const command=data.slice(10),count=knownChats.length,groups=knownChats.filter(c=>c.type==='group').length,channels=knownChats.filter(c=>c.type==='channel').length;const answer=command==='chats'?'Сейчас я вижу '+count+' чатов: '+groups+' групповых и '+channels+' каналов.':command==='status'?'Бот принимает события и готов отправлять сообщения в доступные чаты.':'Я умею принимать личные и групповые сообщения, отвечать на кнопки, запускать автоматические сценарии и отправлять сообщения в личные и групповые чаты.';await api('messages/sendText',{chatId,text:answer});}
 }
 async function poll(){
@@ -398,15 +401,15 @@ function renderTriggerList(){
  const root=$('triggerList');if(!root)return;root.innerHTML='';if(!automationTriggers.length){root.innerHTML='<div class="empty">Триггеров пока нет. Создайте первое правило выше.</div>';return;}
  automationTriggers.forEach(t=>{
   const row=makeNode('article','trigger-row'),copy=makeNode('div','trigger-copy'),title=makeNode('strong','',t.title),desc=makeNode('span','',(t.event==='callback'?'Нажатие кнопки':'Новое сообщение')+(t.chatId?' · чат '+t.chatId:'')+(t.contains?' · содержит «'+t.contains+'»':'')+' → '+t.targetChatId),actions=makeNode('div','actions'),toggle=makeNode('button','btn secondary small',t.enabled===false?'Включить':'Выключить'),del=makeNode('button','btn danger small','Удалить');
-  copy.append(title,desc);toggle.type=del.type='button';toggle.onclick=async()=>{t.enabled=t.enabled===false;await saveAutomationTriggers();renderTriggerList();renderMacroSelect();};del.onclick=async()=>{if(!confirm('Удалить триггер «'+t.title+'»?'))return;automationTriggers=automationTriggers.filter(x=>x.id!==t.id);await saveAutomationTriggers();renderTriggerList();renderMacroSelect();};actions.append(toggle,del);row.append(copy,actions);root.append(row);
+  copy.append(title,desc);toggle.type=del.type='button';toggle.onclick=async()=>{const old=t.enabled;t.enabled=t.enabled===false;if(!await saveAutomationTriggers()){t.enabled=old;return;}renderTriggerList();renderMacroSelect();};del.onclick=async()=>{if(!confirm('Удалить триггер «'+t.title+'»?'))return;const old=automationTriggers.slice();automationTriggers=automationTriggers.filter(x=>x.id!==t.id);if(!await saveAutomationTriggers()){automationTriggers=old;return;}renderTriggerList();renderMacroSelect();};actions.append(toggle,del);row.append(copy,actions);root.append(row);
  });
 }
 async function createTrigger(){
  const title=$('triggerTitle').value.trim(),event=$('triggerEvent').value,targetChatId=$('triggerTargetChatId').value.trim(),message=$('triggerMessage').value.trim();
  if(!title||!targetChatId||!message)return alert('Заполните название, адресата и текст сообщения.');
  const id='tr_'+Date.now().toString(36),callbackData=$('triggerCallbackData').value.trim()||'trigger:'+id;if(callbackData.length>64)return alert('Код callback-кнопки не должен превышать 64 символа.');
- automationTriggers.push({id,title,event,chatId:$('triggerChatId').value.trim(),contains:$('triggerContains').value.trim(),callbackData,targetChatId,message,enabled:true});
- await saveAutomationTriggers();['triggerTitle','triggerChatId','triggerContains','triggerCallbackData','triggerTargetChatId','triggerMessage'].forEach(x=>$(x).value='');renderTriggerList();renderMacroSelect();log('Создан триггер «'+title+'»','success');
+ const created={id,title,event,chatId:$('triggerChatId').value.trim(),contains:$('triggerContains').value.trim(),callbackData,targetChatId,message,enabled:true};automationTriggers.push(created);
+ if(!await saveAutomationTriggers()){automationTriggers=automationTriggers.filter(x=>x.id!==id);return;}['triggerTitle','triggerChatId','triggerContains','triggerCallbackData','triggerTargetChatId','triggerMessage'].forEach(x=>$(x).value='');renderTriggerList();renderMacroSelect();log('Создан триггер «'+title+'»','success');
 }
 function assistantSay(text,kind='assistant',actions=[]){
  const root=$('assistantThread');if(!root)return;const item=makeNode('article','assistant-message '+kind),name=makeNode('strong','',kind==='user'?'Вы':'Помощник'),body=makeNode('p','',text);item.append(name,body);
