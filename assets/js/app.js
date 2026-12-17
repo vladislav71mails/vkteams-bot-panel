@@ -414,7 +414,7 @@ function renderTriggerList(){
 }
 async function createTrigger(){
  const title=$('triggerTitle').value.trim(),event=$('triggerEvent').value,targetChatId=$('triggerTargetChatId').value.trim(),message=$('triggerMessage').value.trim(),callbackData=$('triggerCallbackData').value.trim();
- if(!title||!message)return alert('Заполните название и текст действия.');if(callbackData.length>64)return alert('Код callback-кнопки не должен превышать 64 символа.');if(event==='callback'&&!callbackData&& !editingTriggerId&&false)return alert('');
+ if(!title||!message)return alert('Заполните название и текст действия.');if(callbackData.length>64)return alert('Код callback-кнопки не должен превышать 64 символа.');
  const id=editingTriggerId||'tr_'+Date.now().toString(36),previous=automationTriggers.find(x=>x.id===id),updated={...(previous||{}),id,title,event,chatId:$('triggerChatId').value.trim(),contains:event==='message'?$('triggerContains').value.trim():'',callbackData:event==='callback'?(callbackData||'trigger:'+id):'',targetChatId,message,enabled:!!targetChatId&&(previous?previous.enabled!==false:true),sample:false};
  if(previous){const i=automationTriggers.findIndex(x=>x.id===id);automationTriggers[i]=updated;}else automationTriggers.push(updated);
  if(!await saveAutomationTriggers()){if(previous){automationTriggers[automationTriggers.findIndex(x=>x.id===id)]=previous;}else automationTriggers=automationTriggers.filter(x=>x.id!==id);return;}
