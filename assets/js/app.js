@@ -355,7 +355,7 @@ async function processCallbackEvent(e,p,chatId,user){
   const item=(profile?.privateMenu||[]).find(x=>x.id===id)||(coordinatorConfig.privateMenu||[]).find(x=>x.id===id);
   if(item){
    const sender=profileName(user)||emp?.firstName||'Сотрудник',department=emp?.group||'',button=String(item.label||'Кнопка'),stamp=new Date().toISOString();
-   const actions=Array.isArray(item.actions)&&item.actions.length?item.actions:[...(item.response?[{type:'reply',text:item.response}]:[]),...(item.action==='url'&&item.url?[{type:'open_url',url:item.url}]:[]),...(item.notifyChatId?[{type:'notify',targetChatId:item.notifyChatId,text:'{сотрудник} нажал кнопку «{кнопка}» в чате {чат}.'}]:[]),...(item.tableId?[{type:'record',tableId:item.tableId}]:[])];
+   const actions=Array.isArray(item.actions)&&item.actions.length?item.actions:[...(item.response?[{type:'reply',text:item.response}]:[]),...(item.url?[{type:'open_url',url:item.url}]:[]),...(item.notifyChatId?[{type:'notify',targetChatId:item.notifyChatId,text:'{сотрудник} нажал кнопку «{кнопка}» в чате {чат}.'}]:[]),...(item.tableId?[{type:'record',tableId:item.tableId}]:[])];
    for(const a of actions){try{
     const msg=String(a.text||'').replaceAll('{сотрудник}',sender).replaceAll('{кнопка}',button).replaceAll('{чат}',chatId).replaceAll('{отдел}',department).replaceAll('{дата}',stamp);
     if(a.type==='reply'&&msg)await api('messages/sendText',{chatId,text:msg});
