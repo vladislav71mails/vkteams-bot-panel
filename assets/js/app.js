@@ -318,6 +318,15 @@ async function executeTriggers(kind,p,chatId,user){
  }
  return completed;
 }
+async function respondAssistantInChat(chatId,textValue){
+ const q=String(textValue||'').toLocaleLowerCase('ru'),count=knownChats.length,groups=knownChats.filter(c=>c.type==='group').length,channels=knownChats.filter(c=>c.type==='channel').length;
+ let answer='Я получил ваше сообщение. Сейчас я умею помогать с чатами, показывать возможности и выполнять настроенные действия. Для свободного диалога с AI потребуется отдельное подключение модели.';
+ if(/help|помощь|что ты умеешь|возможност|^\/start|^привет/.test(q))answer='Привет! Я помощник VK Teams. Могу работать с личными и групповыми чатами, показывать доступные чаты и выполнять настроенные автоматические действия.';
+ else if(/статус|работаешь|подключен/.test(q))answer='Я на связи: могу принимать сообщения и выполнять настроенные триггеры. Если ответ не приходит, проверьте приём событий в панели.';
+ else if(/групп|канал|чат/.test(q))answer='Сейчас в локальном реестре панели '+count+' чатов: '+groups+' групповых и '+channels+' каналов. Новые чаты появляются после получения событий VK Teams.';
+ const kb=[[{text:'Возможности',callbackData:'assistant:help',style:'primary'},{text:'Мои чаты',callbackData:'assistant:chats',style:'primary'}],[{text:'Статус бота',callbackData:'assistant:status',style:'base'}]];
+ await api('messages/sendText',{chatId,text:answer,inlineKeyboardMarkup:JSON.stringify(kb)});
+}
 async function processCallbackEvent(e,p,chatId,user){
  p=p.callbackQuery||p.callback_query||p;const queryId=String(p.queryId||p.query_id||p.id||''),data=String(p.callbackData||p.callback_data||p.data||''),eventId=String(e.eventId||'');
  const duplicate=eventId&&conversationMessages.some(x=>x.eventId===eventId);let completed=0;
@@ -358,9 +367,10 @@ async function poll(){
   if(profileChanged)await saveEmployees();
   const item={direction:'incoming',chatId,text:textValue,from:sender,senderName:sender,senderId:userId,avatarUrl:avatar,chatTitle:record?.title||'',chatType:record?.type||'unknown',eventType:e.type||'',eventId:String(e.eventId||''),msgId:String(msg.msgId||msg.msg_id||p.msgId||''),timestamp:msg.timestamp?new Date(Number(msg.timestamp)>1e12?Number(msg.timestamp):Number(msg.timestamp)*1000).toISOString():new Date().toISOString()};
   const duplicate=(item.eventId&&conversationMessages.some(x=>x.eventId===item.eventId))||(item.msgId&&conversationMessages.some(x=>x.msgId===item.msgId));
-  if(!duplicate){conversationMessages.push(item);await persistConversation(item);await executeTriggers('message',p,chatId,user);}
+  let triggered=0;
+  if(!duplicate){conversationMessages.push(item);await persistConversation(item);triggered=await executeTriggers('message',p,chatId,user);}
   if(!activeChatId)selectConversation(chatId);else{renderConversationList();if(activeChatId===chatId)renderThread();}
-  if(!duplicate&&record?.type==='private'&&(/^(\/?help|помощь|что ты умеешь)\b/i.test(textValue))){const kb=[[{text:'Возможности',callbackData:'assistant:help',style:'primary'},{text:'Мои чаты',callbackData:'assistant:chats',style:'primary'}],[{text:'Статус бота',callbackData:'assistant:status',style:'base'}]];await api('messages/sendText',{chatId,text:'Я помощник VK Teams. Могу отвечать на сообщения, выполнять настроенные триггеры и отправлять сообщения в личные и групповые чаты. Выберите действие:',inlineKeyboardMarkup:JSON.stringify(kb)});}
+  if(!duplicate&&record?.type==='private'&&!triggered){try{await respondAssistantInChat(chatId,textValue);}catch(e){log('Помощник не смог ответить: '+e.message,'error');}}
  }
 }
 function renderWorkspaceUI(){
