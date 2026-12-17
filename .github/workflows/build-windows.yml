@@ -1,0 +1,39 @@
+name: Build Windows desktop app
+on:
+  push:
+    branches:
+      - feature/messenger-workspace
+    paths:
+      - 'server.js'
+      - 'electron-main.cjs'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vkteams-bot-panel.html'
+      - 'views/**'
+      - 'assets/**'
+      - '.github/workflows/build-windows.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build portable EXE
+        run: npm run build:win
+      - name: Upload executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: VK-Teams-Bot-Panel-Windows
+          path: release/*.exe
+          if-no-files-found: error
+          retention-days: 30
