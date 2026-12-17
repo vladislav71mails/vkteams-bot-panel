@@ -308,11 +308,12 @@ async function send(){
  }catch(e){log('Ошибка отправки: '+e.message,'error');alert(e.message);}finally{b.disabled=false;b.textContent='Отправить ↗';}
 }
 async function executeTriggers(kind,p,chatId,user){
- p=p.callbackQuery||p.callback_query||p;const data=String(p.callbackData||p.callback_data||p.data||''),textValue=String((p.message||p).text||p.text||'').toLocaleLowerCase('ru'),sender=profileName(user)||'сотрудник';
+ p=p.callbackQuery||p.callback_query||p;const data=String(p.callbackData||p.callback_data||p.data||''),textValue=String((p.message||p).text||p.text||'').toLocaleLowerCase('ru'),sender=profileName(user)||'сотрудник',employee=employees.find(x=>x.chatId===chatId||x.userId===user.userId||x.userId===user.user_id)||{};
+ const firstName=employee.firstName||user.firstName||user.first_name||sender.split(' ')[0]||sender,lastName=employee.surname||user.lastName||user.last_name||sender.split(' ').slice(1).join(' '),department=employee.group||'',position=employee.position||'';
  const matches=automationTriggers.filter(t=>t.enabled!==false&&t.event===kind&&(!t.chatId||t.chatId===chatId)&&(kind==='callback'?(t.callbackData===data||data==='trigger:'+t.id):(!t.contains||textValue.includes(t.contains.toLocaleLowerCase('ru')))));
  let completed=0;
  for(const t of matches){
-  const msg=String(t.message||'').replaceAll('{имя}',sender).replaceAll('{фамилия}',user.lastName||user.last_name||'').replaceAll('{отдел}','').replaceAll('{должность}','');
+  const msg=String(t.message||'').replaceAll('{имя}',firstName).replaceAll('{фамилия}',lastName).replaceAll('{отдел}',department).replaceAll('{должность}',position);
   try{await api('messages/sendText',{chatId:t.targetChatId,text:msg});completed++;log('Триггер выполнен: '+t.title+' → '+t.targetChatId,'success');}
   catch(e){log('Ошибка триггера «'+t.title+'»: '+e.message,'error');}
  }
