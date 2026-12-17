@@ -47,7 +47,7 @@ function renderKeyboardBuilder(containerId,rows){
  const root=$(containerId);root.innerHTML='';
  const bar=makeNode('div','kb-toolbar');bar.append(makeNode('strong','', 'Кнопки под сообщением'));
  const controls=makeNode('div','actions');
- const add=makeNode('button','btn secondary kb-add','+ Добавить кнопку');add.type='button';add.onclick=()=>{if(!rows.length)rows.push([]);rows[rows.length-1].push({text:'Открыть сайт',url:'https://'});renderKeyboardBuilder(containerId,rows);previews();};
+ const add=makeNode('button','btn secondary kb-add','+ Добавить кнопку');add.type='button';add.onclick=()=>{if(!rows.length)rows.push([]);rows[rows.length-1].push({text:'Открыть сайт',url:'https://example.com'});renderKeyboardBuilder(containerId,rows);previews();};
  const row=makeNode('button','btn secondary kb-add','+ Новый ряд');row.type='button';row.onclick=()=>{if(rows.length>=8)return alert('Максимум 8 рядов кнопок');rows.push([{text:'Новая кнопка',url:'https://'}]);renderKeyboardBuilder(containerId,rows);previews();};
  controls.append(add,row);bar.append(controls);root.append(bar);
  if(!rows.length){root.append(makeNode('div','kb-empty','Добавь кнопки-ссылки: они будут открывать сайт прямо из сообщения.'));return;}
@@ -69,7 +69,7 @@ function getKeyboard(rows){
  if(clean.some(r=>r.length>8))throw Error('В одном ряду может быть не более 8 кнопок');
  return clean.length?clean:null;
 }
-function keyboardPreview(rows){const kb=getKeyboard(rows);if(!kb)return '';return '<div class="kb-preview">'+kb.flat().map(b=>'<span class="kb-chip">'+esc(b.text)+' ↗</span>').join('')+'</div>';}
+function keyboardPreview(rows){try{const kb=getKeyboard(rows);if(!kb)return '';return '<div class="kb-preview">'+kb.flat().map(b=>'<span class="kb-chip">'+esc(b.text)+' ↗</span>').join('')+'</div>';}catch(e){return '<div class="kb-empty">Проверьте названия и URL кнопок перед отправкой.</div>';}}
 function previews(){$('dmPreview').innerHTML=html(parse($('messageText').value))+keyboardPreview(dmKeyboardRows);$('broadcastPreview').innerHTML=html(parse($('broadcastText').value))+keyboardPreview(broadcastKeyboardRows);}
 function toolbar(id,a){const t=$(id);if(a==='template')t.value=TEMPLATE;else{const s=t.selectionStart||0,e=t.selectionEnd||0,v=t.value.slice(s,e),r=a==='bold'?'**'+(v||'жирный текст')+'**':a==='italic'?'*'+(v||'курсив')+'*':'['+(v||'текст ссылки')+'](https://example.com)';t.setRangeText(r,s,e,'end');}previews();t.focus();}
 async function send(){const id=$('chatId').value.trim(),raw=$('messageText').value.trim();if(!id||!raw)return alert('Укажите Chat ID и текст сообщения');const p=parse(raw),b=$('btnSend');let keyboard;try{keyboard=getKeyboard(dmKeyboardRows);}catch(e){alert(e.message);return;}b.disabled=true;b.textContent='Отправка…';try{const q={chatId:id,text:p.text};if(p.format)q.format=JSON.stringify(p.format);const keyboard=getKeyboard(dmKeyboardRows);if(keyboard)q.inlineKeyboardMarkup=JSON.stringify(keyboard);const d=await api('messages/sendText',q);log('Отправлено в '+id+' · ID '+(d.msgId||'—'),'success');add({direction:'outgoing',chatId:id,text:p.text,format:p.format,time:new Date()});$('messageText').value='';previews();}catch(e){log('Ошибка отправки: '+e.message,'error');alert(e.message);}finally{b.disabled=false;b.innerHTML='<svg class="icon"><use href="#send"/></svg>Отправить';}}
