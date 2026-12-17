@@ -185,7 +185,7 @@ function normalizedChatType(v){const x=String(v||'').toLowerCase();if(x.includes
 function eventPayload(e){return e&&e.payload&&typeof e.payload==='object'?e.payload:e||{};}
 function eventChat(p){return p.chat||p.conversation||p.chatInfo||p.message?.chat||p.callbackQuery?.message?.chat||p.callback_query?.message?.chat||{};}
 function eventChatId(p){const c=eventChat(p),u=eventUser(p);return String(c.chatId||c.chat_id||c.id||p.chatId||p.chat_id||p.conversationId||u.userId||u.user_id||u.id||'').trim();}
-function eventUser(p){return p.from||p.fromUser||p.user||p.sender||p.from_user||{};}
+function eventUser(p){return p.from||p.from_||p.fromUser||p.user||p.sender||p.from_user||p.callbackQuery?.from||p.callback_query?.from||{};}
 function profileAvatar(u){const a=u.avatarUrl||u.avatar_url||u.avatar||u.photoUrl||u.photo_url||u.photo||u.picture||'';if(typeof a==='string'&&/^https?:\/\//i.test(a))return a; if(a&&typeof a==='object'){const v=a.url||a.href||a.src||'';if(/^https?:\/\//i.test(v))return v;}return '';}
 function profileName(u){return [u.firstName||u.first_name,u.lastName||u.last_name].filter(Boolean).join(' ').trim()||u.name||u.fullName||u.full_name||u.nick||u.username||u.userId||u.user_id||'';}
 function ensureChat(p,eventType){
