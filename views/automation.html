@@ -6,7 +6,7 @@
    <div><label for="triggerEvent">Событие</label><select id="triggerEvent"><option value="message">Новое сообщение</option><option value="callback">Нажатие кнопки</option></select></div>
    <div><label for="triggerChatId">Только из чата (необязательно)</label><input id="triggerChatId" list="knownChatOptions" placeholder="Chat ID или пусто — любой чат"></div>
    <div id="triggerContainsWrap"><label for="triggerContains">Текст содержит (необязательно)</label><input id="triggerContains" placeholder="Например: нужна помощь"></div>
-   <div id="triggerCallbackWrap" hidden><label for="triggerCallbackData">Код callback-кнопки</label><input id="triggerCallbackData" placeholder="Например: escalate_to_lead"></div>
+   <div id="triggerCallbackWrap" hidden><label for="triggerCallbackData">Код callback-кнопки</label><input id="triggerCallbackData" maxlength="64" placeholder="Например: escalate_to_lead"></div>
    <div><label for="triggerTargetChatId">Куда отправить ответ</label><input id="triggerTargetChatId" list="knownChatOptions" placeholder="Личный Chat ID или групповой чат"></div>
    <div class="full"><label for="triggerMessage">Текст сообщения</label><textarea id="triggerMessage" rows="3" placeholder="Сообщение для личного или группового чата. Доступны {имя}, {фамилия}, {отдел}."></textarea></div>
   </div>
