@@ -88,7 +88,7 @@ activateView('messages');
 
 
 /* Messenger workspace: durable local history, employee lookup and reusable macros. */
-let conversationMessages=[],activeChatId='',activeEmployee=null,macroItems=[],knownChats=[],shiftWorkspaces=[],automationTriggers=[],workspaceSelection=new Set(),selectedMacroButtons=[],selectedMacroId='',profileLookups=new Set(),extendedDataLoaded=false;
+let conversationMessages=[],activeChatId='',activeEmployee=null,macroItems=[],knownChats=[],shiftWorkspaces=[],automationTriggers=[],workspaceSelection=new Set(),selectedMacroButtons=[],selectedMacroId='',profileLookups=new Set(),extendedDataLoaded=false,pendingAutoStart=false;
 const defaultMacros=[
 {id:'status',title:'Уточнить статус',text:'Привет, {имя}! Подскажи, пожалуйста, какой сейчас статус по задаче? Удаётся двигаться в согласованном темпе? Если есть риск задержки, напиши, что мешает и какая помощь нужна.'},
 {id:'help',title:'Предложить помощь',text:'Привет, {имя}! Нужна ли тебе помощь, дополнительные материалы или подключение коллег? Если есть сложности, давай обсудим, как лучше их решить.'},
@@ -174,7 +174,7 @@ function employeeFullName(e){return [e.surname,e.firstName,e.patronymic].filter(
 async function loadEmployees(){try{const r=await fetch('/api/employees'),d=await r.json();if(!r.ok)throw Error(d.description||'Не удалось загрузить справочник');employees=Array.isArray(d.employees)?d.employees:[];renderEmployees();renderEmployeeSuggestions();renderConversationList();}catch(e){$('employeeCount').textContent='Ошибка загрузки: '+e.message;log('Справочник: '+e.message,'error');}}
 async function loadConfig(){
  try{const c=await(await fetch('/api/config')).json();$('apiUrl').value=c.apiBase;$('broadcastDomain').value=c.broadcastDomain;$('broadcastDelay').value=c.broadcastDelay;$('token').placeholder=c.configured?'Токен уже сохранён. Введите новый для замены.':'Введите токен бота';
-  if(c.configured){try{const d=await api('self/get'),n=d.nick||d.firstName||d.userId||'Подключено';connection(true,'Бот: '+n);log('Токен и подключение проверены','success');if(!$('messengerPollStatus').textContent.includes('активен'))startPoll();}catch(e){connection(false,'Ошибка токена/API');log('Проверка токена не пройдена: '+e.message,'error');}}
+  if(c.configured){try{const d=await api('self/get'),n=d.nick||d.firstName||d.userId||'Подключено';connection(true,'Бот: '+n);log('Токен и подключение проверены','success');if(extendedDataLoaded){if(!isPolling)startPoll();}else pendingAutoStart=true;}catch(e){connection(false,'Ошибка токена/API');log('Проверка токена не пройдена: '+e.message,'error');}}
  }catch(e){log('Не удалось загрузить настройки: '+e.message,'error');}
 }
 
@@ -205,7 +205,7 @@ async function saveKnownChats(){try{await post('/api/chats',{chats:knownChats});
 async function saveShiftWorkspaces(){try{await post('/api/workspaces',{workspaces:shiftWorkspaces});}catch(e){log('Не удалось сохранить рабочие пространства: '+e.message,'error');}}
 async function saveAutomationTriggers(){try{await post('/api/triggers',{triggers:automationTriggers});}catch(e){log('Не удалось сохранить триггеры: '+e.message,'error');}}
 async function loadExtendedData(){
- try{const [c,w,t]=await Promise.all([fetch('/api/chats').then(r=>r.json()),fetch('/api/workspaces').then(r=>r.json()),fetch('/api/triggers').then(r=>r.json())]);const stored=Array.isArray(c.chats)?c.chats:[],merged=[...stored,...knownChats.filter(x=>!stored.some(y=>y.chatId===x.chatId))],hadLocalChats=merged.length>stored.length;knownChats=merged;extendedDataLoaded=true;shiftWorkspaces=Array.isArray(w.workspaces)?w.workspaces:[];automationTriggers=Array.isArray(t.triggers)?t.triggers:[];renderConversationList();if(hadLocalChats)saveKnownChats();renderWorkspaceUI();renderTriggerList();renderMacroSelect();}
+ try{const [c,w,t]=await Promise.all([fetch('/api/chats').then(r=>r.json()),fetch('/api/workspaces').then(r=>r.json()),fetch('/api/triggers').then(r=>r.json())]);const stored=Array.isArray(c.chats)?c.chats:[],merged=[...stored,...knownChats.filter(x=>!stored.some(y=>y.chatId===x.chatId))],hadLocalChats=merged.length>stored.length;knownChats=merged;extendedDataLoaded=true;shiftWorkspaces=Array.isArray(w.workspaces)?w.workspaces:[];automationTriggers=Array.isArray(t.triggers)?t.triggers:[];renderConversationList();if(hadLocalChats)saveKnownChats();renderWorkspaceUI();renderTriggerList();renderMacroSelect();if(pendingAutoStart&&!isPolling){pendingAutoStart=false;startPoll();}}
  catch(e){log('Не удалось загрузить расширенные настройки: '+e.message,'error');}
 }
 function chatRecord(id){return knownChats.find(x=>x.chatId===id)||null;}
