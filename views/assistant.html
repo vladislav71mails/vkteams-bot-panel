@@ -8,7 +8,7 @@
  <section class="card wide bot-menu-config" id="privateMenuSettings">
   <div class="section-head"><div><h2>Меню бота в личных сообщениях</h2><p>Кнопки, которые бот отправляет в ЛС. Можно настроить ответ, ссылку, уведомление администратору и запись в таблицу.</p></div><button class="btn" id="btnPrivateMenuSave" type="button">Сохранить меню</button></div>
   <div class="notice">Настройте действия кнопки в полях ниже. Ссылка отправляется сотруднику отдельным сообщением после callback-нажатия; уведомление и запись выполняются автоматически.</div>
-  <div id="privateMenuList" class="private-menu-list"></div>
+  <label class="menu-scope-picker">Редактировать меню для<select id="privateMenuProfile"><option value="">Всех сотрудников (по умолчанию)</option></select></label><div id="privateMenuList" class="private-menu-list"></div>
   <div class="actions"><button class="btn secondary small" id="btnPrivateMenuAdd" type="button">＋ Добавить кнопку</button><button class="btn secondary small" id="btnPrivateMenuReset" type="button">Восстановить стандартное меню</button></div>
  </section>\n <section class="card wide coordinator-config" id="botCapabilities">
   <div class="section-head"><div><h2>Конструктор возможностей</h2><p>Определите, какие действия доступны Помощнику бота.</p></div><button class="btn" id="btnAssistantConfigSave">Сохранить настройки</button></div>
