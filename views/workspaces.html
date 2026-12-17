@@ -1,0 +1,10 @@
+<section class="layout">
+ <section class="card wide">
+  <div class="head"><div class="iconbox"><svg class="icon"><use href="#users"/></svg></div><div><h2>Новое рабочее пространство смены</h2><p>Выберите сотрудников, которые сейчас работают в смене. Их можно объединить в отдельную рабочую область.</p></div></div>
+  <div class="workspace-create-grid"><div><label for="workspaceTitle">Название пространства</label><input id="workspaceTitle" placeholder="Например, Дневная смена — поддержка"></div><div><label for="workspaceDate">Дата / смена</label><input id="workspaceDate" type="date"></div></div>
+  <div class="workspace-pick-head"><strong>Активные сотрудники</strong><span id="workspaceEmployeeCount" class="hint">Загрузка справочника…</span></div>
+  <div id="workspaceMembers" class="workspace-members"><div class="empty">Сотрудники появятся после загрузки справочника.</div></div>
+  <div class="actions"><button class="btn" id="btnWorkspaceCreate" type="button">Создать пространство</button><button class="btn secondary" id="btnWorkspaceSelectAll" type="button">Выбрать всех</button></div>
+ </section>
+ <section class="card wide"><div class="head"><div class="iconbox"><svg class="icon"><use href="#inbox"/></svg></div><div><h2>Мои рабочие пространства</h2><p>Состав смены, связанные чаты и быстрый переход к перепискам.</p></div></div><div id="workspaceList" class="workspace-list"><div class="empty">Пока нет рабочих пространств.</div></div></section>
+</section>
