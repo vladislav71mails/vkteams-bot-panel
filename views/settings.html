@@ -4,3 +4,22 @@
 <section class="card"><div class="head"><div class="iconbox"><svg class="icon"><use href="#file"/></svg></div><div><h2>Хранилище и сохранность данных</h2><p>Все настройки, сотрудники, макросы, триггеры и история хранятся на этом компьютере. При каждом обновлении файла создаётся резервная копия .bak.</p></div><button class="btn secondary small" type="button" id="btnStorageRefresh">Проверить</button></div><div id="storageStatus" class="storage-status"><div class="empty">Проверяем хранилище…</div></div></section>
 
 <section class="card settings-journal-card"><div class="head"><div class="iconbox"><svg class="icon"><use href="#inbox"/></svg></div><div><h2>Входящие события</h2><p>Полученные сообщения бота</p></div><div class="settings-journal-actions"><button class="btn success small" id="btnPoll" type="button">Запустить приём</button><button class="btn secondary small" id="btnClearMsg" type="button">Очистить входящие</button></div></div><div id="messages" class="messages"><div class="empty">Новые сообщения появятся здесь</div></div><div class="divider"></div><div class="head"><div class="iconbox"><svg class="icon"><use href="#file"/></svg></div><div><h2>Журнал событий</h2><p>Сохраняется между перезапусками приложения</p></div><button class="btn secondary small" id="btnClearEventLog" type="button">Очистить журнал</button></div><div id="settingsEventLog" class="log" aria-live="polite"><div class="empty">Загрузка журнала…</div></div></section>
+<section class="card admin-notification-settings">
+ <div class="head"><div class="iconbox"><svg class="icon"><use href="#inbox"/></svg></div><div><h2>Уведомления администраторам</h2><p>Настройте независимые каналы и защиту от потока однотипных событий.</p></div></div>
+ <div class="fields">
+  <label class="check-row full"><input id="notifyInApp" type="checkbox" checked> Центр уведомлений в панели</label>
+  <label class="check-row full"><input id="notifyIncoming" type="checkbox" checked> Уведомлять о входящих сообщениях сотрудников</label>
+  <label class="check-row full"><input id="notifyMacros" type="checkbox" checked> Уведомлять о срабатывании макросов и правил</label>
+  <label class="check-row"><input id="notifyChatEnabled" type="checkbox"> Отправлять в отдельный чат VK Teams</label>
+  <div><label for="notifyChatId">Chat ID отдельного чата</label><input id="notifyChatId" placeholder="ID группового чата"><button class="btn secondary small" id="btnNotifyTestChat" type="button">Проверить отправку</button></div>
+  <label class="check-row full"><input id="notifyPeopleEnabled" type="checkbox"> Отправлять выбранным сотрудникам в ЛС</label>
+  <div class="full"><label>Получатели из справочника</label><div id="notificationRecipients" class="notification-recipient-list"><div class="empty">Загрузка сотрудников…</div></div><p class="hint">Сотрудники без VK Teams ID остаются в списке, но будут пропущены с записью в аудит-журнал.</p><button class="btn secondary small" id="btnNotifyTestPeople" type="button">Проверить ЛС</button></div>
+  <div><label for="notifyDeliveryMode">Режим доставки</label><select id="notifyDeliveryMode"><option value="instant">Сразу</option><option value="digest">Сводка</option></select></div>
+  <div><label for="notifyDigestMinutes">Интервал сводки, минут</label><input id="notifyDigestMinutes" type="number" min="1" max="1440" value="5"></div>
+  <div><label for="notifyDigestThreshold">Порог событий для сводки</label><input id="notifyDigestThreshold" type="number" min="1" max="1000" value="5"></div>
+  <label class="check-row"><input id="notifySound" type="checkbox"> Звуковой сигнал</label>
+  <label class="check-row"><input id="notifyBrowser" type="checkbox"> Браузерные уведомления</label>
+ </div>
+ <div class="actions"><button class="btn" id="btnSaveNotificationSettings" type="button">Сохранить уведомления</button><span id="notificationSettingsStatus" class="hint" aria-live="polite"></span></div>
+</section>
+<section class="card"><div class="head"><div class="iconbox"><svg class="icon"><use href="#file"/></svg></div><div><h2>Очередь напоминаний</h2><p>Отложенные и повторные отправки, статусы задач и ручная отмена.</p></div><button class="btn secondary small" id="btnRefreshScheduled" type="button">Обновить</button></div><div id="scheduledMessageList" class="scheduled-message-list"><div class="empty">Загрузка очереди…</div></div></section>
