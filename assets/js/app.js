@@ -548,46 +548,41 @@ function renderPrivateMenu(){
  const selectedProfile=(coordinatorConfig.profiles||[]).find(p=>p.id===picker?.value);
  const menu=selectedProfile&&selectedProfile.customMenuEnabled===true?(selectedProfile.privateMenu||(selectedProfile.privateMenu=[])):(coordinatorConfig.privateMenu||(coordinatorConfig.privateMenu=cloneDefaultMenu()));
  const actionOptions=[['submenu','Открыть вложенное меню'],['schedule_today','График · сегодня'],['schedule_tomorrow','График · завтра'],['schedule_week','График · неделя'],['schedule_month','График · месяц'],['status','Показать статус'],['help','Показать возможности'],['chats','Показать мои чаты'],['reply','Отправить свой текст'],['url','Отправить ссылку']];
- const renderItems=(items,depth)=>{
+ const renderItems=(items,depth,container)=>{
   items.forEach((item,index)=>{
    if(!Array.isArray(item.children))item.children=[];
    const row=makeNode('div','private-menu-row'+(depth?' private-menu-nested':''));row.style.marginLeft=(depth*18)+'px';
    const head=makeNode('div','private-menu-row-head'),number=makeNode('span','private-menu-number',depth?('↳ '+(index+1)):String(index+1)),remove=makeNode('button','btn danger small','Удалить');
    const label=document.createElement('input');label.value=item.label||'';label.placeholder='Текст кнопки';label.maxLength=40;label.setAttribute('aria-label','Подпись кнопки');label.oninput=()=>item.label=label.value;
-   const action=document.createElement('select');actionOptions.forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;action.append(o);});action.value=item.action||'reply';action.onchange=()=>{item.action=action.value;if(item.action==='submenu'&&!item.children.length)item.children.push({id:'menu_'+Date.now().toString(36),label:'Новая кнопка',action:'reply',response:''});renderPrivateMenu();};
+   const action=document.createElement('select');actionOptions.forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;action.append(o);});action.value=item.action||'reply';action.onchange=()=>{item.action=action.value;if(item.action==='submenu'&&!item.children.length)item.children.push({id:'menu_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,5),label:'Новая кнопка',action:'reply',response:''});renderPrivateMenu();};
    const tools=makeNode('div','private-menu-tools'),up=makeNode('button','btn secondary small','↑'),down=makeNode('button','btn secondary small','↓');up.type=down.type=remove.type='button';up.disabled=index===0;down.disabled=index===items.length-1;
    up.onclick=()=>{[items[index-1],items[index]]=[items[index],items[index-1]];renderPrivateMenu();};down.onclick=()=>{[items[index+1],items[index]]=[items[index],items[index+1]];renderPrivateMenu();};remove.onclick=()=>{items.splice(index,1);renderPrivateMenu();};tools.append(up,down,remove);head.append(number,label,tools);row.append(head,action);
    if(item.action==='submenu'){
     const addChild=makeNode('button','btn secondary small','+ Добавить вложенную кнопку');addChild.type='button';addChild.onclick=()=>{item.children.push({id:'menu_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,5),label:'Новая кнопка',action:'reply',response:''});renderPrivateMenu();};row.append(addChild);
-    const childBox=makeNode('div','private-menu-children');renderItems(item.children,depth+1);item.children.forEach(()=>{});row.append(childBox);
-    // Child rows are appended directly after this parent to preserve visual hierarchy.
-    const childrenFragment=document.createDocumentFragment();
-    const childRows=[...root.querySelectorAll('.private-menu-row')].slice(-item.children.length);
-    childRows.forEach(n=>childrenFragment.append(n));childBox.append(childrenFragment);
    }else{
     const response=document.createElement('textarea');response.rows=2;response.placeholder='Текст ответа';response.value=item.response||'';response.oninput=()=>item.response=response.value;
     const url=document.createElement('input');url.type='url';url.placeholder='Ссылка https://...';url.value=item.url||'';url.oninput=()=>item.url=url.value;
     const notify=document.createElement('input');notify.placeholder='Chat ID для уведомления';notify.value=item.notifyChatId||'';notify.oninput=()=>item.notifyChatId=notify.value;
     const table=document.createElement('select');const empty=document.createElement('option');empty.value='';empty.textContent='Не записывать в таблицу';table.append(empty);coordinatorTables.forEach(t=>{const o=document.createElement('option');o.value=t.id;o.textContent='Записать в таблицу: '+t.name;table.append(o);});table.value=item.tableId||'';table.onchange=()=>item.tableId=table.value;
-    row.append(action.value==='url'?url:response);if(item.action==='url')row.append(url);row.append(notify,table);
-    const chain=makeNode('div','private-menu-action-chain'),chainTitle=makeNode('strong','','Цепочка действий (по порядку)');
-    const steps=Array.isArray(item.actions)?item.actions:(item.actions=[]);
+    row.append(response);if(item.action==='url')row.append(url);row.append(notify,table);
+    const chain=makeNode('div','private-menu-action-chain'),chainTitle=makeNode('strong','','Цепочка действий (по порядку)'),steps=Array.isArray(item.actions)?item.actions:(item.actions=[]);
     steps.forEach((step,si)=>{
      const stepRow=makeNode('div','private-menu-action-step'),kind=document.createElement('select');
-     [['reply','Ответить сообщением'],['open_url','Отправить ссылку'],['notify','Уведомить чат'],['record','Записать в таблицу']].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;kind.append(o);});kind.value=step.type||'reply';kind.onchange=()=>step.type=kind.value;
+     [['reply','Ответить сообщением'],['open_url','Отправить ссылку'],['notify','Уведомить чат'],['record','Записать в таблицу']].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;kind.append(o);});kind.value=step.type||'reply';kind.onchange=()=>{step.type=kind.value;renderPrivateMenu();};
      const textInput=document.createElement('input');textInput.placeholder='Текст / шаблон сообщения';textInput.value=step.text||'';textInput.oninput=()=>step.text=textInput.value;
-     const urlInput=document.createElement('input');urlInput.placeholder='URL';urlInput.value=step.url||'';urlInput.oninput=()=>step.url=urlInput.value;
-     const targetInput=document.createElement('input');targetInput.placeholder='Chat ID получателя уведомления';targetInput.value=step.targetChatId||'';targetInput.oninput=()=>step.targetChatId=targetInput.value;
-     const tableInput=document.createElement('select'),none=document.createElement('option');none.value='';none.textContent='Таблица';tableInput.append(none);coordinatorTables.forEach(t=>{const o=document.createElement('option');o.value=t.id;o.textContent=t.name;tableInput.append(o);});tableInput.value=step.tableId||'';tableInput.onchange=()=>step.tableId=tableInput.value;
-     const stepRemove=makeNode('button','btn danger small','Удалить шаг');stepRemove.type='button';stepRemove.onclick=()=>{steps.splice(si,1);renderPrivateMenu();};
-     stepRow.append(kind,textInput);if(step.type==='open_url')stepRow.append(urlInput);if(step.type==='notify')stepRow.append(targetInput);if(step.type==='record')stepRow.append(tableInput);if(step.type==='open_url'&&step.text)stepRow.append(textInput.cloneNode(true));stepRow.append(stepRemove);chain.append(stepRow);
+     stepRow.append(kind,textInput);
+     if(step.type==='open_url'){const urlInput=document.createElement('input');urlInput.placeholder='URL';urlInput.value=step.url||'';urlInput.oninput=()=>step.url=urlInput.value;stepRow.append(urlInput);}
+     if(step.type==='notify'){const targetInput=document.createElement('input');targetInput.placeholder='Chat ID получателя уведомления';targetInput.value=step.targetChatId||'';targetInput.oninput=()=>step.targetChatId=targetInput.value;stepRow.append(targetInput);}
+     if(step.type==='record'){const tableInput=document.createElement('select'),none=document.createElement('option');none.value='';none.textContent='Таблица';tableInput.append(none);coordinatorTables.forEach(t=>{const o=document.createElement('option');o.value=t.id;o.textContent=t.name;tableInput.append(o);});tableInput.value=step.tableId||'';tableInput.onchange=()=>step.tableId=tableInput.value;stepRow.append(tableInput);}
+     const stepRemove=makeNode('button','btn danger small','Удалить шаг');stepRemove.type='button';stepRemove.onclick=()=>{steps.splice(si,1);renderPrivateMenu();};stepRow.append(stepRemove);chain.append(stepRow);
     });
     const addStep=makeNode('button','btn secondary small','+ Добавить действие');addStep.type='button';addStep.onclick=()=>{steps.push({type:'reply',text:'Действие выполнено'});renderPrivateMenu();};chain.prepend(chainTitle);chain.append(addStep);row.append(chain);
    }
-   root.append(row);
+   container.append(row);
+   if(item.action==='submenu'&&item.children.length){const children=makeNode('div','private-menu-children');container.append(children);renderItems(item.children,depth+1,children);}
   });
  };
- renderItems(menu,0);
+ renderItems(menu,0,root);
  if(!menu.length)root.innerHTML='<div class="empty">Кнопок пока нет. Добавьте первую кнопку меню.</div>';
 }
 function activePrivateMenu(){const p=(coordinatorConfig.profiles||[]).find(x=>x.id===$('privateMenuProfile')?.value);return p?(p.privateMenu||(p.privateMenu=[])):coordinatorConfig.privateMenu;}
