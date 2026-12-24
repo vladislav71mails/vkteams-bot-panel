@@ -335,7 +335,25 @@ async function executeTriggers(kind,p,chatId,user){
   return completed;
 }
 function resolveAssistantProfile(chatId,user){const emp=employees.find(x=>String(x.chatId)===String(chatId));const userId=String(user?.userId||user?.user_id||user?.id||emp?.userId||emp?.id||'');const department=String(emp?.group||'').trim().toLocaleLowerCase('ru');const rank={chat:4,user:3,department:2,tag:1};return (coordinatorConfig.profiles||[]).filter(p=>p.enabled!==false&&((p.scope==='chat'&&String(p.match)===String(chatId))||(p.scope==='user'&&String(p.match)===userId)||(p.scope==='department'&&String(p.match).trim().toLocaleLowerCase('ru')===department))).sort((a,b)=>(rank[b.scope]||0)-(rank[a.scope]||0))[0]||null;}
-async function respondShiftRequest(chatId,user,textValue){const q=String(textValue||'').toLocaleLowerCase('ru').replace(/ё/g,'е');if(!/(смена|график|расписание|когда работаю|моя смена|мой график)/i.test(q))return false;if(!shiftScheduleCache)await refreshShiftSchedule();const userId=String(user.userId||user.user_id||user.id||'');const employee=employees.find(e=>(e.chatId&&e.chatId===chatId)||(userId&&(e.userId===userId||e.chatId===userId)));if(!employee){await api('messages/sendText',{chatId,text:'Не удалось сопоставить ваш аккаунт со справочником сотрудников. Попросите руководителя добавить ваш VK Teams ID в карточку.'});return true;}const date=localIsoDate(),schedule=shiftScheduleCache?.schedule,entry=(schedule?.entries||[]).find(x=>x.scheduleDate===date&&(x.employeeId===employee.id||empNorm(x.employeeName)===empNorm(employeeFullName(employee))));if(!schedule?.month){await api('messages/sendText',{chatId,text:'График пока не загружен. Уточните смену у руководителя.'});return true;}if(!entry||entry.status==='day_off'){await api('messages/sendText',{chatId,text:'Сегодня у вас выходной по загруженному графику.'});return true;}if(entry.status==='absence'){await api('messages/sendText',{chatId,text:'На сегодня в графике отмечено отсутствие ('+entry.shiftCode+'). Если это ошибка, обратитесь к руководителю.'});return true;}const shift=(schedule.shiftTypes||[]).find(x=>x.code===entry.shiftCode),time=shift?.time||[entry.startsAt,entry.endsAt].filter(Boolean).join('–')||'время не указано';await api('messages/sendText',{chatId,text:'Ваша смена на сегодня: '+entry.shiftCode+' · '+time+(entry.hours?' · '+entry.hours+' ч':'')+'.'});return true;}
+async function respondScheduleButton(chatId,user,period){
+ if(!shiftScheduleCache)await refreshShiftSchedule();
+ const userId=String(user?.userId||user?.user_id||user?.id||''),userName=profileName(user)||'';
+ const norm=v=>String(v||'').toLocaleLowerCase('ru').replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/gi,' ').trim().replace(/\s+/g,' ');
+ const employee=employees.find(e=>(e.chatId&&String(e.chatId)===String(chatId))||(userId&&(String(e.userId)===userId||String(e.chatId)===userId)))||employees.find(e=>userName&&norm(employeeFullName(e))===norm(userName));
+ if(!employee){await api('messages/sendText',{chatId,text:'Не удалось сопоставить ваш аккаунт со справочником сотрудников. Попросите руководителя указать ваш VK Teams ID в карточке.'});return;}
+ const schedule=shiftScheduleCache?.schedule;if(!schedule){await api('messages/sendText',{chatId,text:'График пока не загружен. Уточните расписание у руководителя.'});return;}
+ const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),now.getDate()),end=new Date(start);
+ const dateKey=d=>localIsoDate(d),periodTitle={schedule_today:'сегодня',schedule_tomorrow:'завтра',schedule_week:'на текущей неделе',schedule_month:'на текущем месяце'}[period]||'на выбранный период';
+ if(period==='schedule_tomorrow')start.setDate(start.getDate()+1);
+ else if(period==='schedule_week'){const day=(start.getDay()+6)%7;start.setDate(start.getDate()-day);end.setTime(start.getTime());end.setDate(start.getDate()+6);}
+ else if(period==='schedule_month'){start.setDate(1);end.setFullYear(start.getFullYear(),start.getMonth()+1,0);}
+ else end.setTime(start.getTime());
+ const entries=(schedule.entries||[]).filter(x=>{const d=String(x.scheduleDate||'');return d>=dateKey(start)&&d<=dateKey(end)&&(String(x.employeeId)===String(employee.id)||norm(x.employeeName)===norm(employeeFullName(employee)));}).sort((a,b)=>a.scheduleDate.localeCompare(b.scheduleDate));
+ if(!entries.length){await api('messages/sendText',{chatId,text:'В графике нет назначений для вас '+periodTitle+'. Если это ошибка, обратитесь к руководителю.'});return;}
+ const lines=entries.map(x=>{const shift=(schedule.shiftTypes||[]).find(t=>t.code===x.shiftCode),time=shift?.time||[x.startsAt,x.endsAt].filter(Boolean).join('–');const status=x.status==='day_off'?'Выходной':x.status==='absence'?'Отсутствие':x.shiftCode;return dateKey(new Date(x.scheduleDate+'T00:00:00'))+' — '+status+(time?' · '+time:'')+(Number(x.hours)?' · '+Number(x.hours)+' ч':'');});
+ const total=entries.reduce((n,x)=>n+(Number(x.hours)||0),0);
+ await api('messages/sendText',{chatId,text:'Ваш график '+periodTitle+':\n'+lines.join('\n')+'\nИтого: '+total+' ч.'});
+}
 async function respondAssistantInChat(chatId,textValue){
  await loadCoordinatorConfig();
  const q=String(textValue||'').toLocaleLowerCase('ru'),count=knownChats.length,groups=knownChats.filter(c=>c.type==='group').length,channels=knownChats.filter(c=>c.type==='channel').length;
@@ -362,7 +380,8 @@ async function processCallbackEvent(e,p,chatId,user){
   const activeMenu=profile?.customMenuEnabled===true?(profile.privateMenu||[]):(coordinatorConfig.privateMenu||[]);
   const item=activeMenu.find(x=>x.id===id);
   if(item){
-   const sender=profileName(user)||emp?.firstName||'Сотрудник',department=emp?.group||'',button=String(item.label||'Кнопка'),stamp=new Date().toISOString();
+   if(['schedule_today','schedule_tomorrow','schedule_week','schedule_month'].includes(item.action)){await respondScheduleButton(chatId,user,item.action);return;}
+   const emp=employees.find(x=>String(x.chatId)===String(chatId)||String(x.userId)===String(user?.userId||user?.user_id||user?.id||''))||{},sender=profileName(user)||emp.firstName||'Сотрудник',department=emp.group||'',button=String(item.label||'Кнопка'),stamp=new Date().toISOString();
    const actions=Array.isArray(item.actions)&&item.actions.length?item.actions:[...(item.response?[{type:'reply',text:item.response}]:[]),...(item.url?[{type:'open_url',url:item.url}]:[]),...(item.notifyChatId?[{type:'notify',targetChatId:item.notifyChatId,text:'{сотрудник} нажал кнопку «{кнопка}» в чате {чат}.'}]:[]),...(item.tableId?[{type:'record',tableId:item.tableId}]:[])];
    for(const a of actions){try{
     const msg=String(a.text||'').replaceAll('{сотрудник}',sender).replaceAll('{кнопка}',button).replaceAll('{чат}',chatId).replaceAll('{отдел}',department).replaceAll('{дата}',stamp);
@@ -406,7 +425,7 @@ async function poll(){
   let triggered=0;
   if(!duplicate){conversationMessages.push(item);await persistConversation(item);triggered=await executeTriggers('message',p,chatId,user);await processCoordinatorRules(item);if(typeof processGroupTabulator==='function')await processGroupTabulator(item);}
   if(!activeChatId)selectConversation(chatId);else{renderConversationList();if(activeChatId===chatId)renderThread();}
-  if(!duplicate&&record?.type==='private'&&!triggered){try{const handled=await respondShiftRequest(chatId,user,textValue);if(!handled)await respondAssistantInChat(chatId,textValue);}catch(e){log('Помощник не смог ответить: '+e.message,'error');}}
+  if(!duplicate&&record?.type==='private'&&!triggered){try{await respondAssistantInChat(chatId,textValue);}catch(e){log('Помощник не смог ответить: '+e.message,'error');}}
  }
 }
 function renderWorkspaceUI(){
@@ -494,7 +513,7 @@ function initExtendedFeatures(){
  const capAdd=$('btnCapabilityAdd');if(capAdd)capAdd.onclick=addCoordinatorCapability;const profileAdd=$('btnProfileAdd');if(profileAdd)profileAdd.onclick=addCoordinatorProfile;const tableAdd=$('btnTableAdd');if(tableAdd)tableAdd.onclick=addCoordinatorTable;const ruleAdd=$('btnRuleAdd');if(ruleAdd)ruleAdd.onclick=addCoordinatorRule;const configSave=$('btnAssistantConfigSave');if(configSave)configSave.onclick=saveCoordinatorConfig;loadCoordinatorConfig().then(()=>{if(typeof renderGroupTabulator==='function')renderGroupTabulator();});if(typeof initGroupTabulator==='function')initGroupTabulator();
 }
 let coordinatorConfig={capabilities:[],profiles:[],rules:[],privateMenu:[]},coordinatorTables=[];let coordinatorConfigReady=false,coordinatorConfigPromise=null;
-const defaultPrivateMenu=[{id:'help',label:'Возможности',action:'help',response:'Я могу показывать доступные команды, помогать с чатами и выполнять настроенные действия.'},{id:'chats',label:'Мои чаты',action:'chats',response:'Откройте список диалогов в панели.'},{id:'status',label:'Статус бота',action:'status',response:'Бот на связи и готов принимать сообщения.'}];
+const defaultPrivateMenu=[{id:'schedule_today',label:'График на сегодня',action:'schedule_today',response:''},{id:'schedule_tomorrow',label:'График на завтра',action:'schedule_tomorrow',response:''},{id:'schedule_week',label:'График на неделю',action:'schedule_week',response:''},{id:'schedule_month',label:'График на месяц',action:'schedule_month',response:''},{id:'help',label:'Возможности',action:'help',response:'Я могу показывать доступные команды, помогать с чатами и выполнять настроенные действия.'},{id:'chats',label:'Мои чаты',action:'chats',response:'Откройте список диалогов в панели.'},{id:'status',label:'Статус бота',action:'status',response:'Бот на связи и готов принимать сообщения.'}];
 
 function renderPrivateMenu(){
  const root=$('privateMenuList');if(!root)return;root.innerHTML='';
@@ -506,7 +525,7 @@ function renderPrivateMenu(){
  menu.forEach((item,index)=>{
   const row=makeNode('div','private-menu-row'),head=makeNode('div','private-menu-row-head'),number=makeNode('span','private-menu-number',String(index+1)),remove=makeNode('button','btn danger small','Удалить');
   const label=document.createElement('input');label.value=item.label||'';label.placeholder='Текст кнопки';label.maxLength=40;label.setAttribute('aria-label','Подпись кнопки');label.oninput=()=>item.label=label.value;
-  const action=document.createElement('select');[['help','Показать возможности'],['chats','Показать мои чаты'],['status','Показать статус'],['reply','Отправить свой текст'],['url','Отправить ссылку']].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;action.append(o);});action.value=item.action||'reply';action.onchange=()=>{item.action=action.value;renderPrivateMenu();};
+  const action=document.createElement('select');[['schedule_today','График на сегодня'],['schedule_tomorrow','График на завтра'],['schedule_week','График на неделю'],['schedule_month','График на месяц'],['help','Показать возможности'],['chats','Показать мои чаты'],['status','Показать статус'],['reply','Отправить свой текст'],['url','Отправить ссылку']].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;action.append(o);});action.value=item.action||'reply';action.onchange=()=>{item.action=action.value;renderPrivateMenu();};
   const response=document.createElement('textarea');response.rows=2;response.placeholder='Текст ответа пользователю (необязательно)';response.value=item.response||'';response.oninput=()=>item.response=response.value;
   const url=document.createElement('input');url.type='url';url.placeholder='Ссылка: https://...';url.value=item.url||'';url.oninput=()=>item.url=url.value;
   const notify=document.createElement('input');notify.placeholder='Chat ID для уведомления о нажатии';notify.value=item.notifyChatId||'';notify.oninput=()=>item.notifyChatId=notify.value;
