@@ -134,3 +134,17 @@ body:has(.employee-form:not([hidden])):before{content:"";position:fixed;inset:0;
 .storage-status{display:grid;gap:8px;margin-top:14px}.storage-path{font-size:13px;color:var(--muted);overflow-wrap:anywhere}.storage-ok,.storage-error{font-size:13px;font-weight:650}.storage-ok{color:#16834b}.storage-error{color:#b42318}.storage-file{display:flex;justify-content:space-between;gap:12px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;font-size:12px}.storage-file span:last-child{color:var(--muted);text-align:right}
 
 .group-tabulator-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;padding:12px;border:1px solid var(--line);border-radius:11px;background:#fff}.group-tabulator-item input[type=checkbox]{margin-top:3px}.group-tabulator-copy{display:grid;gap:4px;min-width:0}.group-tabulator-copy strong{font-size:12px}.group-tabulator-copy small{font-size:10px;color:var(--muted)}.group-tabulator-copy p{margin:2px 0;font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere}.group-tabulator-actions{display:flex;gap:5px;flex-wrap:wrap}.group-tabulator-status{font-size:10px;font-weight:700;color:#946200}.group-tabulator-status.approved{color:#16834b}.group-tabulator-status.rejected{color:#b42318}@media(max-width:650px){.group-tabulator-item{grid-template-columns:auto 1fr}.group-tabulator-actions{grid-column:2}}
+
+
+/* Messenger actions, profile avatars and shift list controls */
+.on-shift-controls{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 14px 10px}
+.on-shift-controls[hidden]{display:none}
+.on-shift-controls label{display:grid;gap:4px;min-width:0;font-size:10px;color:var(--muted)}
+.on-shift-controls select{width:100%;min-width:0;padding:7px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--text);font:inherit;font-size:11px}
+.thread-message-actions{display:flex;justify-content:flex-end;gap:6px;margin-top:8px;opacity:.8}
+.thread-message-actions .btn{font-size:10px;padding:5px 8px}
+.thread-message-avatar{display:inline-flex;float:left;width:28px;height:28px;overflow:hidden;border-radius:50%;margin:0 8px 5px 0;align-items:center;justify-content:center;background:#e8edf5;color:#4b5c75;font-size:10px;font-weight:700}
+.thread-message-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.thread-bubble:after{content:"";display:block;clear:both}
+
+.history-limitation-note{padding:7px 12px;border-top:1px solid var(--line);font-size:10px;line-height:1.45;color:var(--muted);background:var(--surface-soft,#f7f8fb)}

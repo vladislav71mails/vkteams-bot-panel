@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - feature/messenger-workspace
+      - feature/messenger-schedule-controls
     paths:
       - 'server.js'
       - 'electron-main.cjs'
@@ -27,7 +28,7 @@ jobs:
         with:
           node-version: 22
       - name: Validate JavaScript syntax
-        run: node --check server.js && node --check assets/js/app.js
+        run: node --check server.js && node --check assets/js/app.js && node --check assets/js/schedule.js
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Build portable EXE

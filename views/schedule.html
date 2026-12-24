@@ -14,7 +14,7 @@
  </section>
  <section class="card wide schedule-version-card">
   <div class="schedule-section-head"><div><h2>Сохранённые графики и доступ</h2><p>Храните отдельные варианты для разных месяцев и переключайтесь между ними без повторного импорта.</p></div></div>
-  <div class="schedule-version-controls"><label>Сохранённый вариант<select id="scheduleVersionPicker"><option value="">Нет сохранённых вариантов</option></select></label><button class="btn secondary small" id="scheduleVersionActivate" type="button">Открыть вариант</button></div>
+  <div class="schedule-version-controls"><label>Сохранённый вариант<select id="scheduleVersionPicker"><option value="">Нет сохранённых вариантов</option></select></label><button class="btn secondary small" id="scheduleVersionActivate" type="button">Открыть вариант</button><button class="btn danger small" id="scheduleVersionDelete" type="button" disabled>Удалить вариант</button></div>
   <div class="config-grid"><label>Кто может просматривать график<select id="scheduleVisibility"><option value="published">Опубликован — доступен всем сотрудникам</option><option value="group">Открыт для группы / отдела</option><option value="closed">Закрытый — бот не выдаёт график</option></select></label><label id="scheduleVisibilityGroupWrap" hidden>Группа / отдел<input id="scheduleVisibilityGroup" list="scheduleGroupOptions" placeholder="Например: Management"><datalist id="scheduleGroupOptions"></datalist></label></div>
   <div class="actions"><button class="btn" id="scheduleVisibilitySave" type="button">Сохранить доступ</button></div>
   <div id="scheduleVersionStatus" class="schedule-status" aria-live="polite"></div>

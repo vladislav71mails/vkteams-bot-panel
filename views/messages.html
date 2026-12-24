@@ -2,6 +2,7 @@
  <aside class="messenger-rail card">
   <div class="messenger-rail-head"><div><h2>Чаты и диалоги</h2><p>Личные сообщения, группы и каналы</p></div><button class="btn small" id="btnNewDialog" type="button">＋ Новый</button></div>
   <div class="chat-kind-filter"><select id="chatKindFilter" aria-label="Тип чата"><option value="all">Все чаты</option><option value="private">Личные</option><option value="group">Групповые</option><option value="channel">Каналы</option><option value="on_shift_today">Сотрудники на смене сегодня</option></select><span id="knownChatCount">0 чатов</span></div>
+  <div id="onShiftControls" class="on-shift-controls" hidden><label>Отдел<select id="onShiftDepartmentFilter"><option value="">Все отделы</option></select></label><label>Сортировка<select id="onShiftSort"><option value="alphabet">По алфавиту</option><option value="department">По отделу</option><option value="position">По должности</option></select></label></div>
   <label for="dmEmployeeSearch">Найти сотрудника</label>
   <input id="dmEmployeeSearch" type="search" placeholder="ФИО, отдел, ник или VK Teams ID…">
   <div id="employeeSearchResults" class="recipient-results" hidden></div>
@@ -12,6 +13,7 @@
  <section class="messenger-chat card">
   <header class="chat-header"><div class="chat-avatar" id="activeChatAvatar">?</div><div class="chat-heading"><h2 id="activeChatName">Выберите диалог</h2><p id="activeChatMeta">Найдите сотрудника слева или выберите существующий чат</p></div><div class="chat-header-actions"><button class="btn secondary small" id="btnChatInfo" type="button">Информация</button><button class="btn secondary small" id="btnChatReadToggle" type="button" disabled>Чтение: вкл.</button><button class="btn secondary small" id="btnChatRefresh" type="button">Обновить</button></div></header>
   <div id="threadMessages" class="thread-messages"><div class="thread-welcome"><strong>Рабочие диалоги</strong><span>Здесь будет сохраняться история сообщений и ответы сотрудников.</span></div></div>
+  <div class="history-limitation-note">История доступна с момента подключения бота и начала приёма событий. Bot API не предоставляет загрузку переписки, отправленной до добавления бота в чат.</div>
   <div class="composer">
    <div class="macro-toolbar"><label for="messageMacro">Быстрые шаблоны</label><select id="messageMacro"><option value="">Выберите шаблон…</option></select><button class="btn secondary small" id="btnMacroInsert" type="button">Вставить</button><button class="btn secondary small" id="btnMacroManage" type="button">Настроить шаблоны</button></div>
    <div class="toolbar"><button class="btn secondary" data-target="messageText" data-action="bold"><b>B</b> Жирный</button><button class="btn secondary" data-target="messageText" data-action="italic"><i>I</i> Курсив</button><button class="btn secondary" data-target="messageText" data-action="link">↗ Ссылка</button></div>
