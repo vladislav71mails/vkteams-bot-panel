@@ -65,7 +65,7 @@ if(req.method==='POST'&&u.pathname==='/api/schedule/import'){try{
    const surname=parts[0],firstName=parts[1],patronymic=parts.slice(2).join(' '),key=normalizeText(first);
    let item=seenEmployees.get(key);
    if(!item){item={id:makeId(first),fullName:first,role,role_label:role,team:rowTeam,department:teamFromLabel(rowTeam),has_shift_matrix:false,status:'not_scheduled',source:'excel'};seenEmployees.set(key,item);employees.push(item);teamStats[rowTeam].detected++;teamStats[rowTeam].created++;}
-   else{teamStats[rowTeam].detected++;if(!item.has_shift_matrix&&hasMatrix){item.team=rowTeam;item.department=teamFromLabel(rowTeam);item.role=role||item.role;item.role_label=role||item.role_label;}}
+   else{if(!item.has_shift_matrix&&hasMatrix){item.team=rowTeam;item.department=teamFromLabel(rowTeam);item.role=role||item.role;item.role_label=role||item.role_label;}}
    if(!item.role&&role){item.role=role;item.role_label=role;}
    if(hasMatrix&&!item.has_shift_matrix){item.has_shift_matrix=true;item.status='scheduled';}
    if(hasMatrix){
