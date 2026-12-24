@@ -26,7 +26,7 @@
   <div><label for="employeeGroup">Группа / отдел</label><input id="employeeGroup" list="employeeGroupOptions" placeholder="Отдел продаж"><datalist id="employeeGroupOptions"></datalist></div>
   <div><label for="employeeChatId">VK Teams ID / Chat ID (можно добавить позже)</label><input id="employeeChatId" placeholder="user@example.com или ID"></div>
   <div><label for="employeeEmail">Email / ник</label><input id="employeeEmail" placeholder="email или @nickname"></div>
-  <div class="full"><label for="employeeNotes">Заметка</label><input id="employeeNotes" placeholder="Необязательно"></div>
+  <div class="full"><label for="employeeImportAliases">Альтернативное ФИО для импорта</label><input id="employeeImportAliases" placeholder="Например: Кузьмин Леонид; Леонид Кузьмин"><small>Используется для ручной привязки неоднозначных совпадений при импорте Excel. Несколько вариантов разделяйте точкой с запятой.</small></div><div class="full"><label for="employeeNotes">Заметка</label><input id="employeeNotes" placeholder="Необязательно"></div>
   <div class="full actions"><button class="btn" id="employeeSaveBtn">Сохранить сотрудника</button><button class="btn secondary" id="employeeCancelBtn">Отмена</button></div>
  </div>
  <p class="notice">Поиск учитывает регистр, «ё/е», неполное ФИО, инициалы и небольшие опечатки. Данные справочника сохраняются локально на компьютере рядом с настройками панели и не отправляются в GitHub.</p>
