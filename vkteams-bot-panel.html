@@ -25,7 +25,6 @@
     <button class="nav-item" data-view="automation"><svg class="icon"><use href="#settings"/></svg><span>Триггеры и макросы</span></button>
     <button class="nav-item" data-view="broadcast"><svg class="icon"><use href="#broadcast"/></svg><span>Рассылки</span></button>
     <button class="nav-item" data-view="directory"><svg class="icon"><use href="#users"/></svg><span>Справочник</span></button>
-    <button class="nav-item" data-view="activity"><svg class="icon"><use href="#inbox"/></svg><span>Журнал и чаты</span></button>
   </nav>
   <div class="nav-caption nav-caption-bottom">ДАННЫЕ И СИСТЕМА</div>
   <nav class="main-nav"><button class="nav-item" data-view="settings"><svg class="icon"><use href="#settings"/></svg><span>Настройки</span></button></nav>
@@ -36,15 +35,15 @@
 <div class="page-heading"><div><div class="eyebrow">РАБОЧЕЕ ПРОСТРАНСТВО</div><h1 id="pageTitle">Личные сообщения</h1><p id="pageSubtitle">Отправка сообщений и управление диалогами</p></div><div class="page-heading-actions" id="pageActions"></div></div>
 <main class="view-host">
 <section class="view-panel active" id="view-messages" data-title="Личные сообщения" data-subtitle="Отправка сообщений и управление диалогами"><div class="view-loading">Загрузка раздела…</div></section>
-<section class="view-panel" id="view-workspaces" data-title="Рабочие пространства смен" data-subtitle="Собирайте активных сотрудников и чаты в отдельные пространства"><div class="view-loading">Загрузка раздела…</div></section>\n<section class="view-panel" id="view-schedule" data-title="Графики и расписание" data-subtitle="Импортируйте готовый график, просматривайте смены и согласовывайте заявки"><div class="view-loading">Загрузка раздела…</div></section>
+<section class="view-panel" id="view-workspaces" data-title="Рабочие пространства смен" data-subtitle="Собирайте активных сотрудников и чаты в отдельные пространства"><div class="view-loading">Загрузка раздела…</div></section>
+<section class="view-panel" id="view-schedule" data-title="Графики и расписание" data-subtitle="Импортируйте готовый график, просматривайте смены и согласовывайте заявки"><div class="view-loading">Загрузка раздела…</div></section>
 <section class="view-panel" id="view-automation" data-title="Автоматизация" data-subtitle="Настраивайте реакции на сообщения и нажатия кнопок"><div class="view-loading">Загрузка раздела…</div></section>
 <section class="view-panel" id="view-assistant" data-title="Настройки бота" data-subtitle="Меню личных сообщений, поведение, правила и интеграции"><div class="view-loading">Загрузка раздела…</div></section>
 <section class="view-panel" id="view-broadcast" data-title="Массовые рассылки" data-subtitle="Управление получателями и отправкой сообщений"><div class="view-loading">Загрузка раздела…</div></section>
 <section class="view-panel" id="view-directory" data-title="Справочник сотрудников" data-subtitle="Единая адресная книга и быстрый поиск получателей"><div class="view-loading">Загрузка раздела…</div></section>
-<section class="view-panel" id="view-activity" data-title="Журнал и чаты" data-subtitle="Входящие события, недавние диалоги и журнал операций"><div class="view-loading">Загрузка раздела…</div></section>
 <section class="view-panel" id="view-settings" data-title="Настройки подключения" data-subtitle="Конфигурация Bot API и параметры отправки"><div class="view-loading">Загрузка раздела…</div></section>
 </main><footer>VK Teams Bot Panel <span>·</span> Локальное приложение</footer></div></div>
 <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 <script>
-(async()=>{const files={settings:'settings',messages:'messages',schedule:'schedule',automation:'automation',assistant:'assistant',broadcast:'broadcast',directory:'directory',activity:'activity'};for(const [view,file] of Object.entries(files)){const r=await fetch('/views/'+file+'.html');if(!r.ok)throw Error('Не удалось загрузить раздел '+file);document.getElementById('view-'+view).innerHTML=await r.text();}const g=document.createElement('script');g.src='/assets/js/group-tabulator.js';await new Promise((ok,no)=>{g.onload=ok;g.onerror=no;document.body.appendChild(g);});const s=document.createElement('script');s.src='/assets/js/app.js';s.onload=()=>{const q=document.createElement('script');q.src='/assets/js/schedule.js';document.body.appendChild(q);};document.body.appendChild(s);})();
+(async()=>{const files={settings:'settings',messages:'messages',schedule:'schedule',automation:'automation',assistant:'assistant',broadcast:'broadcast',directory:'directory'};for(const [view,file] of Object.entries(files)){const r=await fetch('/views/'+file+'.html');if(!r.ok)throw Error('Не удалось загрузить раздел '+file);document.getElementById('view-'+view).innerHTML=await r.text();}const g=document.createElement('script');g.src='/assets/js/group-tabulator.js';await new Promise((ok,no)=>{g.onload=ok;g.onerror=no;document.body.appendChild(g);});const s=document.createElement('script');s.src='/assets/js/app.js';s.onload=()=>{const q=document.createElement('script');q.src='/assets/js/schedule.js';document.body.appendChild(q);};document.body.appendChild(s);})();
 </script></body></html>
