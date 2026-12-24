@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - feature/messenger-workspace
+      - feature/messenger-schedule-controls
     paths:
       - 'server.js'
       - 'electron-main.cjs'
