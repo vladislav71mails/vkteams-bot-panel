@@ -59,6 +59,6 @@ $('scheduleRequestSubmit').onclick=async()=>{const id=$('scheduleRequestEmployee
 $('scheduleEmployeeSearch').oninput=renderEmployeeWorkspace;
 $('scheduleManualEmployee').onchange=()=>{selectedEmployeeId=$('scheduleManualEmployee').value;renderEmployeeWorkspace();};
 $('scheduleManualShift').onchange=()=>{const sh=shiftInfo($('scheduleManualShift').value);if(sh.hours)$('scheduleManualHours').value=sh.hours;if(sh.time){const p=sh.time.split(/[–—-]/).map(x=>x.trim());$('scheduleManualStart').value=p[0]||'';$('scheduleManualEnd').value=p[1]||'';}};
-$('scheduleManualSave').onclick=saveManualEntry;$('scheduleManualCancel').onclick=resetManualForm;
+$('scheduleManualSave').onclick=saveManualEntry;$('scheduleManualCancel').onclick=resetManualForm;$('scheduleManualStatus').onchange=()=>{if($('scheduleManualStatus').value!=='working')$('scheduleManualHours').value='0';else if(Number($('scheduleManualHours').value)===0)$('scheduleManualHours').value='8';};
 load().catch(e=>{$('scheduleImportStatus').textContent='Не удалось загрузить расписание: '+e.message;});
 })();
