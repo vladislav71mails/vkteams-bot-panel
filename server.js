@@ -164,6 +164,20 @@ if(req.method==='POST'&&u.pathname==='/api/workspaces'){try{const b=await body(r
 if(req.method==='GET'&&u.pathname==='/api/triggers')return send(res,200,{triggers:readStore(TRIGGERS_FILE,'triggers'),configured:fs.existsSync(TRIGGERS_FILE)});
 if(req.method==='POST'&&u.pathname==='/api/triggers'){try{const b=await body(req);if(!Array.isArray(b.triggers)||b.triggers.length>500)return send(res,400,{ok:false,description:'Ожидается список не более 500 триггеров'});const ids=new Set(),items=[];for(let i=0;i<b.triggers.length;i++){const x=b.triggers[i]||{},item={id:String(x.id||('trigger_'+i)).trim().slice(0,100),title:String(x.title||'').trim().slice(0,100),event:['message','callback'].includes(x.event)?x.event:'message',chatId:String(x.chatId||'').trim().slice(0,300),contains:String(x.contains||'').trim().slice(0,300),callbackData:String(x.callbackData||'').trim().slice(0,64),targetChatId:String(x.targetChatId||'').trim().slice(0,300),message:String(x.message||'').trim().slice(0,5000),enabled:x.enabled!==false};if(!item.id||!item.title||!item.message)return send(res,400,{ok:false,description:'Триггер №'+(i+1)+': заполните название и текст действия'});if(ids.has(item.id))return send(res,400,{ok:false,description:'Повторяется ID триггера: '+item.id});if(item.event==='callback'&&!item.callbackData)item.callbackData='trigger:'+item.id;if(item.callbackData.length>64)return send(res,400,{ok:false,description:'Код callbackData не должен превышать 64 символа'});if(!item.targetChatId)item.enabled=false;ids.add(item.id);items.push(item);}const count=writeStore(TRIGGERS_FILE,'triggers',items);return send(res,200,{ok:true,count,disabledWithoutTarget:items.filter(x=>!x.targetChatId).length});}catch(e){return send(res,400,{ok:false,description:e.message});}}
 
+function sanitizeAssistantMenu(items,depth=0){
+ if(!Array.isArray(items)||depth>5)return [];
+ return items.slice(0,30).map(x=>({
+  id:String(x.id||'').slice(0,100),
+  label:String(x.label||'').trim().slice(0,40),
+  action:['submenu','schedule_today','schedule_tomorrow','schedule_week','schedule_month','help','chats','status','reply','url'].includes(x.action)?x.action:'reply',
+  response:String(x.response||'').slice(0,2000),
+  url:safeHttpUrl(x.url),
+  notifyChatId:String(x.notifyChatId||'').trim().slice(0,300),
+  tableId:String(x.tableId||'').trim().slice(0,100),
+  actions:Array.isArray(x.actions)?x.actions.slice(0,8).map(a=>({type:['reply','open_url','notify','record'].includes(a.type)?a.type:'reply',text:String(a.text||'').slice(0,2000),url:safeHttpUrl(a.url),targetChatId:String(a.targetChatId||'').trim().slice(0,300),tableId:String(a.tableId||'').trim().slice(0,100)})):[],
+  children:sanitizeAssistantMenu(x.children,depth+1)
+ })).filter(x=>x.id&&x.label);
+}
 if(req.method==='GET'&&u.pathname==='/api/assistant-config'){try{
  let config={capabilities:[],profiles:[],rules:[],privateMenu:[
   {id:'schedule',label:'График',action:'submenu',children:[
