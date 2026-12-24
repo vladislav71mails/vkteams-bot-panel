@@ -6,8 +6,8 @@ const DATA_DIR=path.resolve(process.env.VKTEAMS_DATA_DIR||__dirname);fs.mkdirSyn
 const dataFile=name=>path.join(DATA_DIR,name);
 const DEFAULT_API='https://myteam.mail.ru/bot/v1',FILE=dataFile('config.local.json'),EMPLOYEES_FILE=dataFile('employees.local.json'),CONVERSATIONS_FILE=dataFile('conversations.local.json'),MACROS_FILE=dataFile('macros.local.json'),CHATS_FILE=dataFile('chats.local.json'),WORKSPACES_FILE=dataFile('workspaces.local.json'),TRIGGERS_FILE=dataFile('triggers.local.json');
 const ASSISTANT_CONFIG_FILE=dataFile('assistant-config.local.json'),ASSISTANT_TABLES_FILE=dataFile('assistant-tables.local.json'),UI_PREFERENCES_FILE=dataFile('ui-preferences.local.json');
-const APP_VERSION='2026.12.24-schedule-versions-group-scan-1';
-const ALLOWED=new Set(['self/get','messages/sendText','events/get','chats/getInfo','messages/answerCallbackQuery']);
+const APP_VERSION='2026.12.24-schedule-versions-group-scan-2';
+const ALLOWED=new Set(['self/get','messages/sendText','events/get','chats/getInfo','chats/getMembers','messages/answerCallbackQuery']);
 function validBase(s){try{const u=new URL(s);return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password;}catch{return false;}}
 function settings(){try{const x=JSON.parse(fs.readFileSync(FILE,'utf8'));return {token:String(x.token||''),apiBase:validBase(x.apiBase)?x.apiBase.replace(/\/+$/,''):DEFAULT_API,broadcastDomain:String(x.broadcastDomain||''),broadcastDelay:Math.min(10000,Math.max(50,Number(x.broadcastDelay)||250))};}catch{return {token:'',apiBase:DEFAULT_API,broadcastDomain:'',broadcastDelay:250};}}
 function send(res,status,data,type='application/json; charset=utf-8'){res.writeHead(status,{'Content-Type':type,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: http: https:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"});res.end(type.startsWith('application/json')?JSON.stringify(data):data);}
@@ -151,14 +151,14 @@ if(req.method==='POST'&&u.pathname==='/api/chats/scan-members'){try{
  do{const page=await upstream('chats/getMembers',{chatId,cursor},s);const batch=Array.isArray(page.members)?page.members:[];members.push(...batch);cursor=String(page.cursor||page.nextCursor||page.next_cursor||'');pages++;if(!cursor||pages>=20||members.length>=1000)break;}while(true);
  let directory=[];try{const raw=JSON.parse(fs.readFileSync(EMPLOYEES_FILE,'utf8'));directory=Array.isArray(raw.employees)?raw.employees:[];}catch{}
  const norm=v=>String(v||'').toLocaleLowerCase('ru').replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/gi,' ').trim().replace(/\s+/g,' '),key=v=>norm(v).split(' ').filter(Boolean).sort().join(' ');
- const used=new Set(directory.flatMap(e=>[e.userId,e.messenger_user_id,e.chatId].map(String)).filter(Boolean));
+ const used=new Set(directory.flatMap(e=>[e.userId,e.messenger_user_id,e.chatId]).map(v=>String(v||'').trim()).filter(Boolean));
  let linked=0,ambiguous=0,unmatched=0;
  const results=[];
  for(const member of members.slice(0,1000)){
   const userId=String(member.userId||member.user_id||member.id||'').trim();if(!userId)continue;
   const existing=directory.find(e=>[e.userId,e.messenger_user_id,e.chatId].some(v=>String(v||'')===userId));
   let info={};try{info=await upstream('chats/getInfo',{chatId:userId},s);}catch{}
-  const first=String(info.firstName||info.first_name||member.firstName||'').trim(),last=String(info.lastName||info.last_name||member.lastName||'').trim(),fullName=[first,last].filter(Boolean).join(' ').trim(),matches=fullName?directory.filter(e=>key([e.surname,e.firstName,e.patronymic].join(' '))===key(fullName)||key([e.firstName,e.surname,e.patronymic].join(' '))===key(fullName)):[],available=matches.filter(e=>![e.userId,e.messenger_user_id,e.chatId].some(v=>String(v||'')===userId));
+  const first=String(info.firstName||info.first_name||member.firstName||member.first_name||'').trim(),last=String(info.lastName||info.last_name||member.lastName||member.last_name||'').trim(),fullName=String(info.fullName||info.full_name||member.fullName||member.full_name||[first,last].filter(Boolean).join(' ')).trim(),matches=fullName?directory.filter(e=>key([e.surname,e.firstName,e.patronymic].join(' '))===key(fullName)||key([e.firstName,e.surname,e.patronymic].join(' '))===key(fullName)):[],available=matches.filter(e=>![e.userId,e.messenger_user_id,e.chatId].some(v=>String(v||'')===userId));
   let status='unmatched',employeeId='';
   if(existing){status='already_linked';employeeId=existing.id;}
   else if(available.length===1&&!used.has(userId)){const e=available[0];e.userId=userId;e.messenger_user_id=userId;e.chatId=userId;e.avatarUrl=e.avatarUrl||'';used.add(userId);linked++;status='linked';employeeId=e.id;}
