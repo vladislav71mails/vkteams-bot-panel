@@ -46,7 +46,7 @@ if(req.method==='POST'&&u.pathname==='/api/schedule/import'){try{
  if(b.preview===true)return send(res,200,{ok:true,schedule,warningCount:warnings.length,preview:true});
 // Синхронизируем сотрудников из Excel в общую адресную книгу, не затирая ручные данные.
 let directory=[];try{const raw=JSON.parse(fs.readFileSync(EMPLOYEES_FILE,'utf8'));directory=Array.isArray(raw.employees)?raw.employees:[];}catch{}
-const normName=v=>String(v||'').toLocaleLowerCase('ru').replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/gi,' ').trim().replace(/\\s+/g,' ');
+const normName=v=>String(v||'').toLocaleLowerCase('ru').replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/gi,' ').trim().replace(/\s+/g,' ');
 let synced=0;
 for(const item of employees){
  const parts=String(item.fullName||'').trim().split(/\\s+/).filter(Boolean),surname=parts[0]||'',firstName=parts[1]||'',patronymic=parts.slice(2).join(' '),key=normName(item.fullName);
