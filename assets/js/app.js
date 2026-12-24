@@ -192,7 +192,7 @@ function initMessenger(){
  $('btnMacroSave').onclick=saveMacroEditor;$('macroModal').addEventListener('click',e=>{if(e.target===$('macroModal'))$('macroModal').hidden=true;});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('macroModal').hidden)$('macroModal').hidden=true;});
  $('messageText').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();send();}});
- loadConversations();loadMacros().then(renderAutomationMacros);renderEmployeeSuggestions();
+ loadConversations();loadMacros().then(()=>{renderAutomationFolders();renderAutomationMacros();});renderEmployeeSuggestions();
 }
 initMessenger();
 
