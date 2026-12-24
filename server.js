@@ -327,5 +327,7 @@ let pathname=decodeURIComponent(u.pathname);if(pathname==='/')pathname='/vkteams
 fs.readFile(file,(e,data)=>{if(e)return send(res,404,'Файл не найден','text/plain; charset=utf-8');const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml'}[path.extname(file)]||'application/octet-stream';send(res,200,req.method==='HEAD'?'':data,mime);});
 });
 setInterval(()=>{processScheduledQueue().catch(e=>auditAdmin('scheduler_error',{error:e.message}));flushNotificationDigest().catch(e=>auditAdmin('notification_digest_error',{error:e.message}));},10000).unref?.();
+// Recover interrupted sends as uncertain failures; never resend blindly after a crash.
+for(const job of scheduledJobs())if(job.status==='sending'){job.status='failed';job.error='Сервер перезапустился во время отправки. Проверьте чат вручную перед повторным запуском.';job.failedAt=new Date().toISOString();}saveScheduledJobs(scheduledJobs());
 server.listen(PORT,HOST,()=>console.log('\nVK Teams Bot Panel: http://'+HOST+':'+PORT+'\nХранилище данных: '+DATA_DIR+'\n'));
 module.exports=server;
