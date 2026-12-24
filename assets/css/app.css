@@ -213,3 +213,30 @@ body:has(.employee-form:not([hidden])):before{content:"";position:fixed;inset:0;
 .automation-help-card strong{font-size:12px}.automation-help-card ol{margin:9px 0 0;padding-left:18px;color:var(--muted);font-size:10px;line-height:1.8}
 @media(max-width:1000px){.automation-grid{grid-template-columns:1fr}.automation-trigger-list{max-height:420px}}
 @media(max-width:650px){.automation-topbar{align-items:stretch}.automation-tabs{width:100%}.automation-tab{flex:1;padding:8px 7px;font-size:10px}.automation-card{padding:13px}.automation-list-head{flex-direction:column}.automation-list-head .btn{width:100%}.automation-form-two,.automation-macro-list{grid-template-columns:1fr}.automation-trigger-item{align-items:flex-start}.automation-trigger-actions{flex-direction:column}.automation-macros-head{align-items:stretch;flex-direction:column}.automation-macros-head .btn{width:100%}}
+
+/* Unified automation library */
+.automation-library-toolbar{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:16px 0;padding:12px 14px;background:#fff;border:1px solid var(--line);border-radius:13px}
+.automation-library-toolbar label{min-width:170px;margin:0}
+.automation-library-toolbar select,.macro-editor-meta input,.macro-editor-meta select{width:100%;margin:5px 0 0;padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--text);font:inherit}
+.automation-folder-actions{display:flex;gap:7px;flex-wrap:wrap}
+.automation-macro-meta{font-size:11px;color:var(--muted);margin:7px 0 0}
+.macro-editor-item{grid-template-columns:minmax(0,1fr) auto;align-items:start}
+.macro-editor-item>input,.macro-editor-item>textarea{grid-column:1}
+.macro-editor-item>.macro-editor-meta{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.macro-editor-item>.macro-action-editor{grid-column:1/-1}
+.macro-editor-item>button{grid-column:2;grid-row:1;align-self:start}
+.macro-toolbar{display:grid;grid-template-columns:auto auto minmax(110px,1fr) minmax(160px,220px) auto;align-items:center}
+.macro-toolbar label{margin:0}
+.macro-toolbar input{width:100%;min-width:0;margin:0;padding:7px 9px;font-size:11px}
+.macro-settings-button{width:32px;height:32px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--muted);display:grid;place-items:center;cursor:pointer}
+.macro-settings-button:hover{border-color:var(--blue);color:var(--blue);background:#f7f9ff}
+.macro-settings-button .icon{width:16px;height:16px}
+.settings-journal-card{margin-top:16px}
+.settings-journal-actions{display:flex;gap:7px;margin-left:auto;flex-wrap:wrap}
+#settingsEventLog{max-height:520px;overflow:auto}
+#settingsEventLog .empty{padding:18px;text-align:center;color:var(--muted)}
+#settingsEventLog .logline{padding:8px 10px;border-bottom:1px solid var(--line);font-size:12px;overflow-wrap:anywhere}
+#settingsEventLog .logline.error{color:#b42318}
+#settingsEventLog .logline.success{color:#16834b}
+#activeChatAvatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+@media(max-width:700px){.automation-library-toolbar{align-items:stretch}.automation-library-toolbar label{min-width:100%}.automation-folder-actions>*{flex:1}.macro-toolbar{grid-template-columns:auto 1fr;}.macro-toolbar input,.macro-toolbar select{grid-column:1/-1;max-width:none}.macro-toolbar .btn{grid-column:1/-1}.settings-journal-actions{margin-left:0;width:100%}.macro-editor-item>.macro-editor-meta{grid-template-columns:1fr}}
