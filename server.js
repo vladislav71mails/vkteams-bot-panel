@@ -49,7 +49,7 @@ let directory=[];try{const raw=JSON.parse(fs.readFileSync(EMPLOYEES_FILE,'utf8')
 const normName=v=>String(v||'').toLocaleLowerCase('ru').replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/gi,' ').trim().replace(/\s+/g,' ');
 let synced=0;
 for(const item of employees){
- const parts=String(item.fullName||'').trim().split(/\\s+/).filter(Boolean),surname=parts[0]||'',firstName=parts[1]||'',patronymic=parts.slice(2).join(' '),key=normName(item.fullName);
+ const parts=String(item.fullName||'').trim().split(/\s+/).filter(Boolean),surname=parts[0]||'',firstName=parts[1]||'',patronymic=parts.slice(2).join(' '),key=normName(item.fullName);
  let target=directory.find(x=>normName([x.surname,x.firstName,x.patronymic].join(' '))===key);
  if(!target){target={id:item.id,surname,firstName,patronymic,position:item.role||'',group:'',chatId:'',userId:'',avatarUrl:'',email:'',notes:'',source:'schedule_import'};directory.push(target);}
  else{if(!target.surname)target.surname=surname;if(!target.firstName)target.firstName=firstName;if(!target.patronymic)target.patronymic=patronymic;if(!target.position&&item.role)target.position=item.role;if(!target.source)target.source='schedule_import';}
