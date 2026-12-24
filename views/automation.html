@@ -1,18 +1,40 @@
-<section class="layout">
- <section class="card wide">
-  <div class="head"><div class="iconbox"><svg class="icon"><use href="#settings"/></svg></div><div><h2>Создать триггер</h2><p>Триггер может реагировать на сообщение сотрудника или на нажатие callback-кнопки.</p></div></div>
-  <div class="fields">
-   <div><label for="triggerTitle">Название</label><input id="triggerTitle" placeholder="Например, Запросить помощь"></div>
-   <div><label for="triggerEvent">Событие</label><select id="triggerEvent"><option value="message">Новое сообщение</option><option value="callback">Нажатие кнопки</option></select></div>
-   <div><label for="triggerChatId">Только из чата (необязательно)</label><input id="triggerChatId" list="knownChatOptions" placeholder="Chat ID или пусто — любой чат"></div>
-   <div id="triggerContainsWrap"><label for="triggerContains">Текст содержит (необязательно)</label><input id="triggerContains" placeholder="Например: нужна помощь"></div>
-   <div id="triggerCallbackWrap" hidden><label for="triggerCallbackData">Код callback-кнопки</label><input id="triggerCallbackData" maxlength="64" placeholder="Например: escalate_to_lead"></div>
-   <div><label for="triggerTargetChatId">Куда отправить ответ</label><input id="triggerTargetChatId" list="knownChatOptions" placeholder="Личный Chat ID или групповой чат"></div>
-   <div class="full"><label for="triggerMessage">Текст сообщения</label><textarea id="triggerMessage" rows="3" placeholder="Например: {сотрудник} нажал «{кнопка}». Действие: {действие}. Отдел: {отдел}. Доступны также {имя}, {фамилия}, {должность}, {чат}."></textarea></div>
+<section class="automation-workspace">
+ <header class="automation-topbar">
+  <div><div class="automation-eyebrow">АВТОМАТИЗАЦИЯ</div><h2>Триггеры и макросы</h2><p>Автоматические реакции на сообщения и действия сотрудников</p></div>
+  <div class="automation-tabs" role="tablist" aria-label="Раздел автоматизации">
+   <button class="automation-tab active" type="button" data-automation-tab="triggers">Триггеры <span id="triggerCount">0</span></button>
+   <button class="automation-tab" type="button" data-automation-tab="macros">Макросы и кнопки <span id="automationMacroCount">0</span></button>
   </div>
-  <datalist id="knownChatOptions"></datalist>
-  <div class="actions"><button class="btn" id="btnTriggerSave" type="button">Сохранить триггер</button><button class="btn secondary" id="btnTriggerCancel" type="button" hidden>Отмена</button><span class="hint">Примеры создаются автоматически при первом запуске. Они сохраняются выключенными, пока вы не укажете адресата. Триггеры работают только в чатах с включённым чтением.</span></div>
+ </header>
+ <section class="automation-panel active" id="automationTriggersPanel">
+  <div class="automation-grid">
+   <section class="automation-card automation-list-card">
+    <div class="automation-list-head"><div><h3>Правила</h3><p>Выберите правило для просмотра и редактирования</p></div><button class="btn" id="btnTriggerNew" type="button">＋ Новый триггер</button></div>
+    <input class="automation-search" id="triggerSearch" type="search" placeholder="Поиск по названию, событию или тексту…">
+    <div class="automation-filter-row"><span id="triggerListMeta">Загрузка правил…</span><select id="triggerStatusFilter" aria-label="Фильтр по статусу"><option value="all">Все правила</option><option value="enabled">Включённые</option><option value="disabled">Выключенные</option><option value="draft">Без адресата</option></select></div>
+    <div id="triggerList" class="trigger-list automation-trigger-list"><div class="empty">Загрузка триггеров…</div></div>
+   </section>
+   <section class="automation-card automation-editor-card">
+    <div class="automation-editor-head"><div><h3 id="triggerEditorTitle">Новое правило</h3><p>Настройте условие срабатывания и действие бота</p></div><span class="automation-editor-state" id="triggerEditorState">Черновик</span></div>
+    <div class="automation-form">
+     <div class="automation-field full"><label for="triggerTitle">Название правила</label><input id="triggerTitle" placeholder="Например, Запросить помощь"></div>
+     <div class="automation-form-two">
+      <div class="automation-field"><label for="triggerEvent">Событие</label><select id="triggerEvent"><option value="message">Новое сообщение</option><option value="callback">Нажатие callback-кнопки</option></select></div>
+      <div class="automation-field"><label for="triggerChatId">Исходный чат</label><input id="triggerChatId" list="knownChatOptions" placeholder="Любой чат"></div>
+     </div>
+     <div class="automation-field" id="triggerContainsWrap"><label for="triggerContains">Текст сообщения содержит</label><input id="triggerContains" placeholder="Например: нужна помощь"></div>
+     <div class="automation-field" id="triggerCallbackWrap" hidden><label for="triggerCallbackData">Код callback</label><input id="triggerCallbackData" maxlength="64" placeholder="Например: trigger:help"></div>
+     <div class="automation-field"><label for="triggerTargetChatId">Куда отправлять уведомление</label><input id="triggerTargetChatId" list="knownChatOptions" placeholder="Chat ID получателя или группы"><small>Без адресата правило сохранится как черновик и не будет запускаться.</small></div>
+     <div class="automation-field full"><label for="triggerMessage">Текст уведомления</label><div class="automation-variable-chips" aria-label="Переменные для вставки"><button type="button" data-trigger-variable="{сотрудник}">{сотрудник}</button><button type="button" data-trigger-variable="{кнопка}">{кнопка}</button><button type="button" data-trigger-variable="{действие}">{действие}</button><button type="button" data-trigger-variable="{отдел}">{отдел}</button><button type="button" data-trigger-variable="{чат}">{чат}</button><button type="button" data-trigger-variable="{текст}">{текст}</button></div><textarea id="triggerMessage" rows="5" placeholder="{сотрудник} нажал кнопку «{кнопка}». Отдел: {отдел}."></textarea><small>Переменные заменяются данными события при выполнении правила.</small></div>
+    </div>
+    <datalist id="knownChatOptions"></datalist>
+    <div class="automation-form-actions"><button class="btn" id="btnTriggerSave" type="button">Сохранить правило</button><button class="btn secondary" id="btnTriggerCancel" type="button" hidden>Отмена</button></div>
+   </section>
+  </div>
  </section>
- <section class="card wide"><div class="head"><div class="iconbox"><svg class="icon"><use href="#inbox"/></svg></div><div><h2>Триггеры и примеры</h2><p>Редактируйте готовые примеры, указывайте адресата и включайте нужные правила.</p></div></div><div id="triggerList" class="trigger-list"><div class="empty">Триггеров пока нет.</div></div></section>
- <section class="card wide"><div class="head"><div class="iconbox"><svg class="icon"><use href="#send"/></svg></div><div><h2>Кнопки действий в макросах</h2><p>Создайте триггер типа «Нажатие кнопки», затем привяжите его к кнопке макроса в разделе «Сообщения → Настроить шаблоны».</p></div></div><p class="notice">Кнопка макроса отправляет callback-событие. После нажатия сотрудником бот запускает связанный триггер и отправляет его текст в указанный личный или групповой чат. В тексте можно использовать {сотрудник}, {кнопка}, {действие}, {чат}, {имя}, {фамилия}, {отдел}, {должность}. URL-кнопки остаются обычными ссылками.</p></section>
+ <section class="automation-panel" id="automationMacrosPanel" hidden>
+  <div class="automation-macros-head"><div><h3>Шаблоны сообщений и кнопки действий</h3><p>Макросы доступны в панели отправки сообщений. Callback-кнопки связываются с активными триггерами.</p></div><button class="btn" id="automationOpenMacros" type="button">Управлять макросами</button></div>
+  <div id="automationMacroList" class="automation-macro-list"><div class="empty">Загрузка макросов…</div></div>
+  <div class="automation-help-card"><strong>Как связать кнопку с действием</strong><ol><li>Создайте триггер с событием «Нажатие callback-кнопки».</li><li>Укажите чат, куда бот должен отправлять уведомление, и включите правило.</li><li>Откройте макрос в редакторе и добавьте кнопку, выбрав этот триггер.</li><li>Выберите макрос в мессенджере и отправьте сообщение — кнопка появится под ним.</li></ol></div>
+ </section>
 </section>
