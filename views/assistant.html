@@ -4,13 +4,21 @@
   <div class="config-grid">
    <label>Название профиля<input id="profileName" placeholder="Например: Инженеры второй линии"></label>
    <label>Тип привязки<select id="profileScope"><option value="user">Сотрудник · VK Teams ID</option><option value="chat">Чат · Chat ID</option><option value="department">Отдел / команда</option></select></label>
-   <label>Значение<input id="profileMatch" placeholder="ID сотрудника, Chat ID или точное название отдела"></label>
+   <label>Значение условия<input id="profileMatch" list="profileMatchOptions" placeholder="Выберите отдел или укажите VK Teams ID"><datalist id="profileMatchOptions"></datalist><small id="profileMatchHelp">Для отдела — точное название из справочника; для сотрудника — его VK Teams ID.</small></label>
+   <label id="profileEmployeePickerWrap" hidden>Сотрудник из справочника<select id="profileEmployeePicker"><option value="">Выберите сотрудника</option></select></label>
    <label>Стиль интерфейса<select id="profileStyle"><option value="default">Стандартный</option><option value="compact">Компактный</option><option value="support">Поддержка</option><option value="formal">Официальный</option></select></label>
    <label class="span2">Приветствие (необязательно)<input id="profileWelcome" placeholder="Сообщение при открытии меню"></label>
    <label class="check-line span2"><input type="checkbox" id="profileOwnMenu" checked> Создать персональное меню (копию общего)</label>
   </div>
-  <button class="btn" id="btnProfileAdd" type="button">Создать профиль</button>
+  <div class="actions"><button class="btn" id="btnProfileAdd" type="button">Создать профиль</button><button class="btn secondary" id="btnProfilesForDepartments" type="button">Создать меню для всех отделов</button></div>
+  <div class="notice">Как настроить: выберите тип «Отдел / команда», укажите отдел и создайте профиль. Затем в конструкторе меню выберите этот профиль в списке. Для персонального меню менеджера выберите «Сотрудник», укажите его VK Teams ID — или выберите сотрудника из справочника, если ID уже привязан.</div>
   <div id="profileList" class="config-list"></div>
+ </section>
+ <section class="card wide coordinator-config" id="memberScanSection">
+  <div class="section-head"><div><h2>Привязка участников группового чата</h2><p>Бот запросит список участников выбранной группы, попробует получить их профили и привяжет ID только при однозначном совпадении ФИО со справочником.</p></div></div>
+  <div class="config-grid"><label>Групповой чат<select id="memberScanChat"><option value="">Выберите групповой чат</option></select></label><div class="actions" style="align-items:end"><button class="btn" id="btnScanGroupMembers" type="button">Сканировать участников</button></div></div>
+  <div id="memberScanResult" class="config-list"><div class="empty">Сканирование ещё не запускалось.</div></div>
+  <div class="notice">Требуются права бота на просмотр участников. Неоднозначные совпадения не связываются автоматически. Старые сообщения и история группы не сканируются — только текущий состав участников.</div>
  </section>
  <section class="card wide bot-menu-config" id="privateMenuSettings">
   <div class="section-head"><div><h2>Меню бота в личных сообщениях</h2><p>Создавайте разделы с вложенными кнопками и последовательности действий: ответ, ссылка, уведомление и запись в таблицу.</p></div><button class="btn" id="btnPrivateMenuSave" type="button">Сохранить меню</button></div>
