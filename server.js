@@ -46,21 +46,21 @@ if(req.method==='POST'&&u.pathname==='/api/schedule/import'){try{
  const seenEmployees=new Map(),daysInMonth=month?new Date(year,month,0).getDate():31;
  const makeId=name=>'schedule_'+normalizeText(name).replace(/ /g,'_');
  const isName=v=>{const s=String(v||'').trim();return s.length>3&&s.split(/\s+/).length>=2&&!/^(итого|покрытие|смены|часы|переработки|сотрудник|фио|дата|день недели)/i.test(s);};
- const dateHeader=(r)=>{const a=r||[],first=normalizeText(a[0]),second=normalizeText(a[1]);if(!/(сотрудник|фио|фамилия)/.test(first)||!/(роль|должност|грейд)/.test(second))return null;const cols=[];for(let c=2;c<a.length;c++){const n=Number(a[c]);if(Number.isInteger(n)&&n>=1&&n<=31)cols.push({col:c,day:n});}return cols.length?cols:null;};
+ const dateHeader=(r)=>{const a=r||[],nameCol=a.findIndex(v=>/(сотрудник|фио|фамилия)/.test(normalizeText(v))),roleCol=a.findIndex(v=>/(роль|должност|грейд)/.test(normalizeText(v)));if(nameCol<0||roleCol<0)return null;const teamCol=a.findIndex(v=>/(команда|подразделение|department|team)/.test(normalizeText(v))),days=[];for(let c=0;c<a.length;c++){if(c===nameCol||c===roleCol||c===teamCol)continue;const n=Number(a[c]);if(Number.isInteger(n)&&n>=1&&n<=31)days.push({col:c,day:n});}return {nameCol,roleCol,teamCol,days};};
  const summarySheetName=wb.SheetNames.find(n=>normalizeText(n)==='сводка');
  const candidateSheets=wb.SheetNames.filter(n=>normalizeText(n)!=='смены');
  for(const sheetName of candidateSheets){
   const rows=read(sheetName);let activeTeam=teamFrom(sheetName)||'line_1',dateCols=null,headerSeen=false;
   for(let i=0;i<rows.length;i++){
-   const r=rows[i]||[],first=String(r[0]??'').trim(),firstNorm=normalizeText(first);
+   const r=rows[i]||[],first=String(r[dateCols?.nameCol??0]??r[0]??'').trim(),firstNorm=normalizeText(first);
    const markerTeam=teamFrom(first);if(markerTeam&&(/линия|management|tech leads|line/.test(firstNorm)||/сотрудник/.test(firstNorm))){activeTeam=markerTeam;continue;}
    const foundHeader=dateHeader(r);if(foundHeader){dateCols=foundHeader;headerSeen=true;continue;}
    if(!first)continue;
    if(/^(итого|покрытие|часы|переработки|смены по|дата$|день недели)/i.test(firstNorm))continue;
    if(!isName(first))continue;
-   const role=String(r[1]??'').trim(),rowTeam=teamFrom(role)||activeTeam||'line_1';
+   const role=String(r[dateCols?.roleCol??1]??'').trim(),teamValue=dateCols&&dateCols.teamCol>=0?String(r[dateCols.teamCol]??'').trim():'',rowTeam=teamFrom(teamValue)||teamFrom(role)||activeTeam||'line_1';
    // Summary tables may contain all staff but no day matrix; use them only as directory fallback.
-   const hasMatrix=!!(dateCols&&dateCols.some(x=>x.col<r.length&&r[x.col]!==null&&r[x.col]!==undefined&&String(r[x.col]).trim()!==''));
+   const hasMatrix=!!(dateCols&&dateCols.days.length&&dateCols.days.some(x=>x.col<r.length&&r[x.col]!==null&&r[x.col]!==undefined&&String(r[x.col]).trim()!==''));
    const parts=first.split(/\s+/).filter(Boolean);if(parts.length<2){teamStats[rowTeam].skipped++;teamStats[rowTeam].warnings.push('Не удалось разобрать ФИО: '+first);continue;}
    const surname=parts[0],firstName=parts[1],patronymic=parts.slice(2).join(' '),key=normalizeText(first);
    let item=seenEmployees.get(key);
@@ -69,7 +69,7 @@ if(req.method==='POST'&&u.pathname==='/api/schedule/import'){try{
    if(!item.role&&role){item.role=role;item.role_label=role;}
    if(hasMatrix&&!item.has_shift_matrix){item.has_shift_matrix=true;item.status='scheduled';}
    if(hasMatrix){
-    for(const dc of dateCols){if(dc.day>daysInMonth)continue;const raw=r[dc.col];if(raw===null||raw===undefined||String(raw).trim()==='')continue;const code=String(raw).trim(),date=month?year+'-'+String(month).padStart(2,'0')+'-'+String(dc.day).padStart(2,'0'):'';
+    for(const dc of dateCols.days){if(dc.day>daysInMonth)continue;const raw=r[dc.col];if(raw===null||raw===undefined||String(raw).trim()==='')continue;const code=String(raw).trim(),date=month?year+'-'+String(month).padStart(2,'0')+'-'+String(dc.day).padStart(2,'0'):'';
      if(['—','–','-'].includes(code)){entries.push({id:item.id+'_'+dc.day,employeeId:item.id,employeeName:item.fullName,role:item.role,team:item.team,department:item.department,scheduleDate:date,shiftCode:'—',hours:0,status:'day_off',source:'import'});continue;}
      const sh=shiftMap.get(code);if(!sh){const warning='Неизвестный код «'+code+'»: '+item.fullName+', '+dc.day+' число ('+teamLabel[item.team]+')';warnings.push(warning);teamStats[item.team].warnings.push(warning);continue;}
      const times=sh.time.split(/[–—-]/).map(x=>x.trim());entries.push({id:item.id+'_'+dc.day,employeeId:item.id,employeeName:item.fullName,role:item.role,team:item.team,department:item.department,scheduleDate:date,shiftCode:code,hours:sh.hours,status:sh.isAbsence?'absence':'working',startsAt:times[0]||'',endsAt:times[1]||'',source:'import'});
