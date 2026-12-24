@@ -565,7 +565,7 @@ function renderTriggerList(){
   else metaLine.append(makeNode('span','automation-badge warn','Нет адресата'));
   const detail=makeNode('small','',t.event==='callback'?'Код: '+(t.callbackData||'не задан'):(t.contains?'Текст: «'+t.contains+'»':'Любой текст'));
   const status=makeNode('span','automation-trigger-status '+(t.enabled===false?'off':(!t.targetChatId?'draft':'on')),t.enabled===false?(t.targetChatId?'Выключен':'Черновик'): 'Активен');
-  copy.append(name,metaLine,detail,status);
+  copy.append(name,metaLine,detail);const grouping=[t.department,t.folderPath].filter(Boolean).join(' · ');if(grouping)copy.append(makeNode('small','automation-trigger-location',grouping));copy.append(status);
   const actions=makeNode('div','automation-trigger-actions'),toggle=makeNode('button','automation-toggle'+(t.enabled===false?'':' on'),t.enabled===false?'Выкл.':'Вкл.'),del=makeNode('button','automation-delete','Удалить');
   toggle.type=del.type='button';toggle.disabled=false;toggle.title=t.enabled===false?'Включить правило':'Выключить правило';
   toggle.onclick=async e=>{e.stopPropagation();if(t.enabled===false&&!String(t.targetChatId||'').trim()){alert('Перед включением укажите чат назначения в настройках правила.');editTrigger(t.id);return;}const old=t.enabled;t.enabled=t.enabled===false;if(!await saveAutomationTriggers()){t.enabled=old;return;}renderTriggerList();renderAutomationMacros();};
