@@ -6,7 +6,8 @@ on:
       - feature/messenger-schedule-controls
       - feature/automation-workspace-redesign
       - feature/automation-macros-avatar-fixes
-      - feature/unified-automation-library\n      - feature/admin-notifications-reminders-unread
+      - feature/unified-automation-library
+      - feature/admin-notifications-reminders-unread
     paths:
       - 'server.js'
       - 'electron-main.cjs'
