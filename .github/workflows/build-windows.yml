@@ -5,6 +5,7 @@ on:
       - feature/messenger-workspace
       - feature/messenger-schedule-controls
       - feature/automation-workspace-redesign
+      - feature/automation-macros-avatar-fixes
     paths:
       - 'server.js'
       - 'electron-main.cjs'
