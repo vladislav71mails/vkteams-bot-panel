@@ -4,6 +4,7 @@ on:
     branches:
       - feature/messenger-workspace
       - feature/messenger-schedule-controls
+      - feature/automation-workspace-redesign
     paths:
       - 'server.js'
       - 'electron-main.cjs'
