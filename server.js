@@ -51,8 +51,8 @@ if(req.method==='POST'&&u.pathname==='/api/schedule/import'){try{
  for(const sheetName of candidateSheets){
   const rows=read(sheetName);let activeTeam=teamFrom(sheetName)||'line_1',dateCols=null,headerSeen=false;
   for(let i=0;i<rows.length;i++){
-   const r=rows[i]||[],first=String(r[dateCols?.nameCol??0]??r[0]??'').trim(),firstNorm=normalizeText(first);
-   const markerTeam=teamFrom(first);if(markerTeam&&(/линия|management|tech leads|line/.test(firstNorm)||/сотрудник/.test(firstNorm))){activeTeam=markerTeam;continue;}
+   const r=rows[i]||[],first=String(r[dateCols?.nameCol??0]??r[0]??'').trim(),firstNorm=normalizeText(first),sectionCell=first?'':String(r.find(v=>{const n=normalizeText(v);return /^(1 линия|2 линия|первая линия|вторая линия|management|tech leads|1 line|2 line)/.test(n);})||'').trim();
+   const markerText=first||sectionCell,markerNorm=normalizeText(markerText),markerTeam=teamFrom(markerText);if(markerTeam&&(/линия|management|tech leads|line/.test(markerNorm)||/сотрудник/.test(markerNorm))){activeTeam=markerTeam;continue;}
    const foundHeader=dateHeader(r);if(foundHeader){dateCols=foundHeader;headerSeen=true;continue;}
    if(!first)continue;
    if(/^(итого|покрытие|часы|переработки|смены по|дата$|день недели)/i.test(firstNorm))continue;
