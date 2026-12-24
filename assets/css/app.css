@@ -146,3 +146,5 @@ body:has(.employee-form:not([hidden])):before{content:"";position:fixed;inset:0;
 .thread-message-avatar{display:inline-flex;float:left;width:28px;height:28px;overflow:hidden;border-radius:50%;margin:0 8px 5px 0;align-items:center;justify-content:center;background:#e8edf5;color:#4b5c75;font-size:10px;font-weight:700}
 .thread-message-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
 .thread-bubble:after{content:"";display:block;clear:both}
+
+.history-limitation-note{padding:7px 12px;border-top:1px solid var(--line);font-size:10px;line-height:1.45;color:var(--muted);background:var(--surface-soft,#f7f8fb)}
