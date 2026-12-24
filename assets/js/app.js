@@ -164,7 +164,7 @@ async function saveEmployeeForm(){
 }
 function showEmployeeForm(e={}){$('employeeForm').hidden=false;$('employeeId').value=e.id||'';$('employeeSurname').value=e.surname||'';$('employeeFirstName').value=e.firstName||'';$('employeePatronymic').value=e.patronymic||'';$('employeePosition').value=e.position||'';$('employeeGroup').value=e.group||'';$('employeeChatId').value=e.chatId||'';$('employeeEmail').value=e.email||'';$('employeeNotes').value=e.notes||'';$('employeeSurname').focus();const t=$('employeeDialogTitle');if(t)t.textContent=e.id?'Редактирование сотрудника':'Новый сотрудник';}
 function initMessenger(){
- $('dmEmployeeSearch').addEventListener('input',renderEmployeeSuggestions);$('conversationSearch').addEventListener('input',renderConversationList);$('chatKindFilter').addEventListener('change',renderConversationList);
+ $('dmEmployeeSearch').addEventListener('input',renderEmployeeSuggestions);$('conversationSearch').addEventListener('input',renderConversationList);$('chatKindFilter').addEventListener('change',()=>{if($('chatKindFilter').value==='on_shift_today')refreshShiftSchedule().then(renderConversationList);else renderConversationList();});
  $('btnNewDialog').onclick=()=>$('dmEmployeeSearch').focus();$('btnMessengerPoll').onclick=()=>isPolling?stopPoll():startPoll();
  $('btnChatRefresh').onclick=loadConversations;$('btnMacroInsert').onclick=insertSelectedMacro;$('btnMacroManage').onclick=openMacroEditor;
  $('btnMacroClose').onclick=$('btnMacroCancel').onclick=()=>$('macroModal').hidden=true;
