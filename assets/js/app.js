@@ -338,6 +338,7 @@ async function executeTriggers(kind,p,chatId,user){
   return completed;
 }
 function resolveAssistantProfile(chatId,user){const emp=employees.find(x=>String(x.chatId)===String(chatId));const userId=String(user?.userId||user?.user_id||user?.id||emp?.userId||emp?.id||'');const department=String(emp?.group||'').trim().toLocaleLowerCase('ru');const rank={chat:4,user:3,department:2,tag:1};return (coordinatorConfig.profiles||[]).filter(p=>p.enabled!==false&&((p.scope==='chat'&&String(p.match)===String(chatId))||(p.scope==='user'&&String(p.match)===userId)||(p.scope==='department'&&String(p.match).trim().toLocaleLowerCase('ru')===department))).sort((a,b)=>(rank[b.scope]||0)-(rank[a.scope]||0))[0]||null;}
+async function sendRichBotMessage(chatId,markdown){const p=parse(markdown),q={chatId,text:p.text};if(p.format)q.format=JSON.stringify(p.format);return api('messages/sendText',q);}
 async function respondScheduleButton(chatId,user,period){
  await refreshShiftSchedule();
  const userId=String(user?.userId||user?.user_id||user?.id||''),userName=profileName(user)||'';
@@ -352,10 +353,20 @@ async function respondScheduleButton(chatId,user,period){
  else if(period==='schedule_month'){start.setDate(1);end.setFullYear(start.getFullYear(),start.getMonth()+1,0);}
  else end.setTime(start.getTime());
  const entries=(schedule.entries||[]).filter(x=>{const d=String(x.scheduleDate||'');return d>=dateKey(start)&&d<=dateKey(end)&&(String(x.employeeId)===String(employee.id)||personKey(x.employeeName)===personKey(employeeFullName(employee)));}).sort((a,b)=>a.scheduleDate.localeCompare(b.scheduleDate));
- if(!entries.length){const team=employee.department||employee.group||({line_1:'1 линия',line_2:'2 линия',management:'Management',tech_leads:'Tech leads'}[employee.team]||''),role=employee.role_label||employee.position||'';if(employee.has_shift_matrix===false||employee.status==='not_scheduled'){await api('messages/sendText',{chatId,text:'Для вас не ведётся помесячная матрица смен.\nКоманда: '+(team||'не указана')+'\nРоль: '+(role||'не указана')+'\nЗаявки на отпуск, больничный, отгул и другие изменения можно передать на ручное согласование руководителю.'});return;}await api('messages/sendText',{chatId,text:'В графике нет назначений для вас '+periodTitle+'. Если это ошибка, обратитесь к руководителю.'});return;}
- const lines=entries.map(x=>{const shift=(schedule.shiftTypes||[]).find(t=>t.code===x.shiftCode),time=shift?.time||[x.startsAt,x.endsAt].filter(Boolean).join('–');const status=x.status==='day_off'?'Выходной':x.status==='absence'?'Отсутствие':x.shiftCode,day=new Date(x.scheduleDate+'T00:00:00').toLocaleDateString('ru-RU',{weekday:'short',day:'numeric',month:'short'});return day+' — '+status+(time?' · '+time:'')+(Number(x.hours)?' · '+Number(x.hours)+' ч':'');});
- const total=entries.reduce((n,x)=>n+(Number(x.hours)||0),0);
- await api('messages/sendText',{chatId,text:'Ваш график '+periodTitle+':\n'+lines.join('\n')+'\nИтого: '+total+' ч.'});
+ if(!entries.length){const team=employee.department||employee.group||({line_1:'1 линия',line_2:'2 линия',management:'Management',tech_leads:'Tech leads'}[employee.team]||''),role=employee.role_label||employee.position||'';if(employee.has_shift_matrix===false||employee.status==='not_scheduled'){await sendRichBotMessage(chatId,'**ИНФОРМАЦИЯ О ГРАФИКЕ**\n\nДля вас не ведётся помесячная матрица смен.\n**Команда:** '+(team||'не указана')+'\n**Роль:** '+(role||'не указана')+'\n\nЗаявки на отпуск, больничный, отгул и другие изменения можно передать на ручное согласование руководителю.');return;}await sendRichBotMessage(chatId,'**ГРАФИК СМЕН**\n\nВ графике нет назначений для вас '+periodTitle+'. Если это ошибка, обратитесь к руководителю.');return;}
+ const lines=entries.map(x=>{const shift=(schedule.shiftTypes||[]).find(t=>t.code===x.shiftCode),time=shift?.time||[x.startsAt,x.endsAt].filter(Boolean).join('–');const status=x.status==='day_off'?'Выходной':x.status==='absence'?'Отсутствие':x.shiftCode,day=new Date(x.scheduleDate+'T00:00:00').toLocaleDateString('ru-RU',{weekday:'short',day:'numeric',month:'short'}).toLocaleUpperCase('ru-RU');return '**'+day+'**\n'+status+(time?' · **'+time+'**':'')+(Number(x.hours)?' · '+Number(x.hours)+' ч':'');});
+ const total=entries.reduce((n,x)=>n+(Number(x.hours)||0),0),range=dateKey(start)===dateKey(end)?new Date(start).toLocaleDateString('ru-RU',{day:'numeric',month:'long'}):new Date(start).toLocaleDateString('ru-RU',{day:'numeric',month:'short'})+' — '+new Date(end).toLocaleDateString('ru-RU',{day:'numeric',month:'short'});
+ await sendRichBotMessage(chatId,'**ГРАФИК СМЕН**\n'+range+' · '+periodTitle+'\n\n'+lines.join('\n\n')+'\n\n**ИТОГО: '+total+' ч · '+entries.length+' '+(entries.length===1?'назначение':entries.length<5?'назначения':'назначений')+'**');
+}
+function activeMenuForChat(chatId,user){const profile=resolveAssistantProfile(chatId,user||{});return profile?.customMenuEnabled===true?(profile.privateMenu||[]):(Array.isArray(coordinatorConfig.privateMenu)&&coordinatorConfig.privateMenu.length?coordinatorConfig.privateMenu:defaultPrivateMenu);}
+function menuNodeAtPath(menu,path){let items=menu,node=null;for(const id of path){node=(items||[]).find(x=>String(x.id)===String(id));if(!node||node.action!=='submenu')return null;items=Array.isArray(node.children)?node.children:[];}return {items:items||[],node};}
+function findMenuItem(items,id){for(const item of items||[]){if(String(item.id)===String(id))return item;const found=findMenuItem(item.children,id);if(found)return found;}return null;}
+async function sendPrivateMenu(chatId,user,path=[],intro=''){
+ await loadCoordinatorConfig();const menu=activeMenuForChat(chatId,user),resolved=menuNodeAtPath(menu,path);if(!resolved)return sendPrivateMenu(chatId,user,[]);
+ const labels=[];let items=menu;for(const id of path){const node=(items||[]).find(x=>String(x.id)===String(id));if(!node)break;labels.push(node.label||'Меню');items=node.children||[];}
+ const rows=[];for(let i=0;i<resolved.items.length;i+=2)rows.push(resolved.items.slice(i,i+2).map(x=>({text:String(x.label||'Кнопка').slice(0,40),callbackData:x.action==='submenu'?'menupath:'+path.concat(String(x.id)).join('/'):'menu:'+x.id,style:'primary'})));
+ if(path.length){const parent=path.slice(0,-1).join('/');rows.push([{text:'← Назад',callbackData:'menuback:'+parent,style:'base'}]);}
+ const title=path.length?'Меню: '+labels.join(' / '):'Меню';const payload={chatId,text:intro||title};if(rows.length)payload.inlineKeyboardMarkup=JSON.stringify(rows);await api('messages/sendText',payload);
 }
 async function respondAssistantInChat(chatId,textValue){
  await loadCoordinatorConfig();
@@ -363,25 +374,23 @@ async function respondAssistantInChat(chatId,textValue){
  let answer='Спасибо за сообщение! Выберите нужный пункт меню — я покажу информацию или выполню доступное действие.';
  if(/статус|работаешь|подключен/.test(q))answer='Я на связи: могу принимать сообщения и выполнять настроенные действия.';
  else if(/групп|канал|чат/.test(q))answer='В локальном реестре панели '+count+' чатов: '+groups+' групповых и '+channels+' каналов.';
- const profile=resolveAssistantProfile(chatId,{});
- const menu=profile?.customMenuEnabled===true?(profile.privateMenu||[]):(Array.isArray(coordinatorConfig.privateMenu)&&coordinatorConfig.privateMenu.length?coordinatorConfig.privateMenu:defaultPrivateMenu);
- if(profile?.welcome)answer=profile.welcome;
- const kb=[];for(let i=0;i<menu.length;i+=2)kb.push(menu.slice(i,i+2).map(x=>({text:String(x.label||'Кнопка').slice(0,40),callbackData:'menu:'+x.id,style:'primary'})));
- const payload={chatId,text:answer};if(kb.length)payload.inlineKeyboardMarkup=JSON.stringify(kb);await api('messages/sendText',payload);
+ await sendPrivateMenu(chatId,{},[],answer);
 }
 async function processCallbackEvent(e,p,chatId,user){
  p=p.callbackQuery||p.callback_query||p;user=user||eventUser(p);const queryId=String(p.queryId||p.query_id||p.id||''),data=String(p.callbackData||p.callback_data||p.data||''),eventId=String(e.eventId||e.event_id||''),dedupeKey=eventId||queryId;
  const duplicate=!!dedupeKey&&conversationMessages.some(x=>String(x.eventId||x.msgId||'')===dedupeKey);let completed=0;
  if(!duplicate){
   const sender=profileName(user)||'Сотрудник',item={direction:'incoming',chatId,text:'Нажата кнопка: '+(data||'без кода'),from:sender,senderName:sender,senderId:String(user.userId||user.user_id||user.id||''),eventType:e.type||'callbackQuery',eventId:dedupeKey,timestamp:new Date().toISOString()};
-  conversationMessages.push(item);await persistConversation(item);completed=(data.startsWith('assistant:')||data.startsWith('menu:'))?0:await executeTriggers('callback',p,chatId,user);
+  conversationMessages.push(item);await persistConversation(item);completed=(data.startsWith('assistant:')||data.startsWith('menu:')||data.startsWith('menupath:')||data.startsWith('menuback:'))?0:await executeTriggers('callback',p,chatId,user);
  }
- if(queryId){try{await api('messages/answerCallbackQuery',{queryId,text:duplicate?'Действие уже обработано':(data.startsWith('menu:')||data.startsWith('assistant:'))?'Выполняю действие':completed?'Уведомление отправлено':'Нажатие получено, подходящий триггер не найден'});}catch(err){log('Не удалось подтвердить нажатие кнопки: '+err.message,'error');}}
+ if(queryId){try{await api('messages/answerCallbackQuery',{queryId,text:duplicate?'Действие уже обработано':(data.startsWith('menu:')||data.startsWith('assistant:')||data.startsWith('menupath:')||data.startsWith('menuback:'))?'Открываю меню / выполняю действие':completed?'Уведомление отправлено':'Нажатие получено, подходящий триггер не найден'});}catch(err){log('Не удалось подтвердить нажатие кнопки: '+err.message,'error');}}
  if(!duplicate&&chatId&&data.startsWith('assistant:')){const command=data.slice(10),count=knownChats.length,groups=knownChats.filter(c=>c.type==='group').length,channels=knownChats.filter(c=>c.type==='channel').length;const answer=command==='chats'?'Сейчас я вижу '+count+' чатов: '+groups+' групповых и '+channels+' каналов.':command==='status'?'Бот принимает события и готов отправлять сообщения в доступные чаты.':'Я умею принимать личные и групповые сообщения, отвечать на кнопки, запускать автоматические сценарии и отправлять сообщения в личные и групповые чаты.';await api('messages/sendText',{chatId,text:answer});}
+ if(!duplicate&&chatId&&data.startsWith('menupath:')){await sendPrivateMenu(chatId,user,data.slice(8).split('/').filter(Boolean));return;}
+ if(!duplicate&&chatId&&data.startsWith('menuback:')){await sendPrivateMenu(chatId,user,data.slice(9).split('/').filter(Boolean));return;}
  if(!duplicate&&chatId&&data.startsWith('menu:')){
   const id=data.slice(5),profile=resolveAssistantProfile(chatId,user);
   const activeMenu=profile?.customMenuEnabled===true?(profile.privateMenu||[]):(coordinatorConfig.privateMenu||[]);
-  const item=activeMenu.find(x=>x.id===id);
+  const item=findMenuItem(activeMenu,id);
   if(item){
    if(['schedule_today','schedule_tomorrow','schedule_week','schedule_month'].includes(item.action)){await respondScheduleButton(chatId,user,item.action);return;}
    const emp=employees.find(x=>String(x.chatId)===String(chatId)||String(x.userId)===String(user?.userId||user?.user_id||user?.id||''))||{},sender=profileName(user)||emp.firstName||'Сотрудник',department=emp.group||'',button=String(item.label||'Кнопка'),stamp=new Date().toISOString();
@@ -516,32 +525,75 @@ function initExtendedFeatures(){
  const capAdd=$('btnCapabilityAdd');if(capAdd)capAdd.onclick=addCoordinatorCapability;const profileAdd=$('btnProfileAdd');if(profileAdd)profileAdd.onclick=addCoordinatorProfile;const tableAdd=$('btnTableAdd');if(tableAdd)tableAdd.onclick=addCoordinatorTable;const ruleAdd=$('btnRuleAdd');if(ruleAdd)ruleAdd.onclick=addCoordinatorRule;const configSave=$('btnAssistantConfigSave');if(configSave)configSave.onclick=saveCoordinatorConfig;loadCoordinatorConfig().then(()=>{if(typeof renderGroupTabulator==='function')renderGroupTabulator();});if(typeof initGroupTabulator==='function')initGroupTabulator();
 }
 let coordinatorConfig={capabilities:[],profiles:[],rules:[],privateMenu:[]},coordinatorTables=[];let coordinatorConfigReady=false,coordinatorConfigPromise=null;
-const defaultPrivateMenu=[{id:'schedule_today',label:'Запросить график · сегодня',action:'schedule_today',response:''},{id:'schedule_tomorrow',label:'Запросить график · завтра',action:'schedule_tomorrow',response:''},{id:'schedule_week',label:'Запросить график · неделя',action:'schedule_week',response:''},{id:'schedule_month',label:'Запросить график · месяц',action:'schedule_month',response:''},{id:'help',label:'Возможности',action:'help',response:'Я могу показывать доступные команды, помогать с чатами и выполнять настроенные действия.'},{id:'chats',label:'Мои чаты',action:'chats',response:'Откройте список диалогов в панели.'},{id:'status',label:'Статус бота',action:'status',response:'Бот на связи и готов принимать сообщения.'}];
-
+const defaultPrivateMenu=[
+ {id:'schedule',label:'График',action:'submenu',children:[
+  {id:'schedule_today',label:'На сегодня',action:'schedule_today',response:''},
+  {id:'schedule_tomorrow',label:'На завтра',action:'schedule_tomorrow',response:''},
+  {id:'schedule_week',label:'На неделю',action:'schedule_week',response:''},
+  {id:'schedule_month',label:'На месяц',action:'schedule_month',response:''}
+ ]},
+ {id:'status',label:'Статус бота',action:'status',response:'Бот на связи и готов принимать сообщения.'},
+ {id:'help',label:'Возможности',action:'help',response:'Я могу показывать доступные команды, помогать с чатами и выполнять настроенные действия.'},
+ {id:'chats',label:'Мои чаты',action:'chats',response:'Откройте список диалогов в панели.'}
+];
+function cloneDefaultMenu(){return JSON.parse(JSON.stringify(defaultPrivateMenu));}
+function migrateMenuTree(menu){
+ const items=Array.isArray(menu)?menu:[],schedule=items.filter(x=>String(x.action||'').startsWith('schedule_')),other=items.filter(x=>!String(x.action||'').startsWith('schedule_'));
+ if(schedule.length&&!other.some(x=>x.action==='submenu'&&(x.id==='schedule'||x.label==='График')))other.unshift({id:'schedule',label:'График',action:'submenu',children:schedule.map(x=>({...x,children:[]}))});
+ return other;
+}
 function renderPrivateMenu(){
  const root=$('privateMenuList');if(!root)return;root.innerHTML='';
  const picker=$('privateMenuProfile');if(picker){const current=picker.value;picker.innerHTML='<option value="">Всех сотрудников (по умолчанию)</option>';(coordinatorConfig.profiles||[]).filter(p=>p.customMenuEnabled===true).forEach(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.name+' · '+({chat:'чат',user:'сотрудник',department:'отдел',tag:'тег'}[p.scope]||p.scope)+': '+p.match;picker.append(o);});if([...picker.options].some(o=>o.value===current))picker.value=current;picker.onchange=()=>renderPrivateMenu();}
  const selectedProfile=(coordinatorConfig.profiles||[]).find(p=>p.id===picker?.value);
- const targetMenu=selectedProfile&&selectedProfile.customMenuEnabled===true?(selectedProfile.privateMenu||(selectedProfile.privateMenu=[])):coordinatorConfig.privateMenu;
- if(!Array.isArray(targetMenu))coordinatorConfig.privateMenu=defaultPrivateMenu.map(x=>({...x}));
- const menu=Array.isArray(targetMenu)?targetMenu:coordinatorConfig.privateMenu;
- menu.forEach((item,index)=>{
-  const row=makeNode('div','private-menu-row'),head=makeNode('div','private-menu-row-head'),number=makeNode('span','private-menu-number',String(index+1)),remove=makeNode('button','btn danger small','Удалить');
-  const label=document.createElement('input');label.value=item.label||'';label.placeholder='Текст кнопки';label.maxLength=40;label.setAttribute('aria-label','Подпись кнопки');label.oninput=()=>item.label=label.value;
-  const action=document.createElement('select');[['schedule_today','Запросить график · сегодня'],['schedule_tomorrow','Запросить график · завтра'],['schedule_week','Запросить график · неделя'],['schedule_month','Запросить график · месяц'],['help','Показать возможности'],['chats','Показать мои чаты'],['status','Показать статус'],['reply','Отправить свой текст'],['url','Отправить ссылку']].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;action.append(o);});action.value=item.action||'reply';action.onchange=()=>{item.action=action.value;renderPrivateMenu();};
-  const response=document.createElement('textarea');response.rows=2;response.placeholder='Текст ответа пользователю (необязательно)';response.value=item.response||'';response.oninput=()=>item.response=response.value;
-  const url=document.createElement('input');url.type='url';url.placeholder='Ссылка: https://...';url.value=item.url||'';url.oninput=()=>item.url=url.value;
-  const notify=document.createElement('input');notify.placeholder='Chat ID для уведомления о нажатии';notify.value=item.notifyChatId||'';notify.oninput=()=>item.notifyChatId=notify.value;
-  const table=document.createElement('select');const empty=document.createElement('option');empty.value='';empty.textContent='Не записывать в таблицу';table.append(empty);coordinatorTables.forEach(t=>{const o=document.createElement('option');o.value=t.id;o.textContent='Записать в таблицу: '+t.name;table.append(o);});table.value=item.tableId||'';table.onchange=()=>item.tableId=table.value;
-  const tools=makeNode('div','private-menu-tools');const up=makeNode('button','btn secondary small','↑'),down=makeNode('button','btn secondary small','↓');up.disabled=index===0;down.disabled=index===menu.length-1;up.onclick=()=>{[menu[index-1],menu[index]]=[menu[index],menu[index-1]];renderPrivateMenu();};down.onclick=()=>{[menu[index+1],menu[index]]=[menu[index],menu[index+1]];renderPrivateMenu();};remove.onclick=()=>{menu.splice(index,1);renderPrivateMenu();};tools.append(up,down,remove);head.append(number,label,tools);row.append(head,action,response,url,notify,table);root.append(row);
- });
+ const menu=selectedProfile&&selectedProfile.customMenuEnabled===true?(selectedProfile.privateMenu||(selectedProfile.privateMenu=[])):(coordinatorConfig.privateMenu||(coordinatorConfig.privateMenu=cloneDefaultMenu()));
+ const actionOptions=[['submenu','Открыть вложенное меню'],['schedule_today','График · сегодня'],['schedule_tomorrow','График · завтра'],['schedule_week','График · неделя'],['schedule_month','График · месяц'],['status','Показать статус'],['help','Показать возможности'],['chats','Показать мои чаты'],['reply','Отправить свой текст'],['url','Отправить ссылку']];
+ const renderItems=(items,depth)=>{
+  items.forEach((item,index)=>{
+   if(!Array.isArray(item.children))item.children=[];
+   const row=makeNode('div','private-menu-row'+(depth?' private-menu-nested':''));row.style.marginLeft=(depth*18)+'px';
+   const head=makeNode('div','private-menu-row-head'),number=makeNode('span','private-menu-number',depth?('↳ '+(index+1)):String(index+1)),remove=makeNode('button','btn danger small','Удалить');
+   const label=document.createElement('input');label.value=item.label||'';label.placeholder='Текст кнопки';label.maxLength=40;label.setAttribute('aria-label','Подпись кнопки');label.oninput=()=>item.label=label.value;
+   const action=document.createElement('select');actionOptions.forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;action.append(o);});action.value=item.action||'reply';action.onchange=()=>{item.action=action.value;if(item.action==='submenu'&&!item.children.length)item.children.push({id:'menu_'+Date.now().toString(36),label:'Новая кнопка',action:'reply',response:''});renderPrivateMenu();};
+   const tools=makeNode('div','private-menu-tools'),up=makeNode('button','btn secondary small','↑'),down=makeNode('button','btn secondary small','↓');up.type=down.type=remove.type='button';up.disabled=index===0;down.disabled=index===items.length-1;
+   up.onclick=()=>{[items[index-1],items[index]]=[items[index],items[index-1]];renderPrivateMenu();};down.onclick=()=>{[items[index+1],items[index]]=[items[index],items[index+1]];renderPrivateMenu();};remove.onclick=()=>{items.splice(index,1);renderPrivateMenu();};tools.append(up,down,remove);head.append(number,label,tools);row.append(head,action);
+   if(item.action==='submenu'){
+    const addChild=makeNode('button','btn secondary small','+ Добавить вложенную кнопку');addChild.type='button';addChild.onclick=()=>{item.children.push({id:'menu_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,5),label:'Новая кнопка',action:'reply',response:''});renderPrivateMenu();};row.append(addChild);
+    const childBox=makeNode('div','private-menu-children');renderItems(item.children,depth+1);item.children.forEach(()=>{});row.append(childBox);
+    // Child rows are appended directly after this parent to preserve visual hierarchy.
+    const childrenFragment=document.createDocumentFragment();
+    const childRows=[...root.querySelectorAll('.private-menu-row')].slice(-item.children.length);
+    childRows.forEach(n=>childrenFragment.append(n));childBox.append(childrenFragment);
+   }else{
+    const response=document.createElement('textarea');response.rows=2;response.placeholder='Текст ответа';response.value=item.response||'';response.oninput=()=>item.response=response.value;
+    const url=document.createElement('input');url.type='url';url.placeholder='Ссылка https://...';url.value=item.url||'';url.oninput=()=>item.url=url.value;
+    const notify=document.createElement('input');notify.placeholder='Chat ID для уведомления';notify.value=item.notifyChatId||'';notify.oninput=()=>item.notifyChatId=notify.value;
+    const table=document.createElement('select');const empty=document.createElement('option');empty.value='';empty.textContent='Не записывать в таблицу';table.append(empty);coordinatorTables.forEach(t=>{const o=document.createElement('option');o.value=t.id;o.textContent='Записать в таблицу: '+t.name;table.append(o);});table.value=item.tableId||'';table.onchange=()=>item.tableId=table.value;
+    row.append(action.value==='url'?url:response);if(item.action==='url')row.append(url);row.append(notify,table);
+    const chain=makeNode('div','private-menu-action-chain'),chainTitle=makeNode('strong','','Цепочка действий (по порядку)');
+    const steps=Array.isArray(item.actions)?item.actions:(item.actions=[]);
+    steps.forEach((step,si)=>{
+     const stepRow=makeNode('div','private-menu-action-step'),kind=document.createElement('select');
+     [['reply','Ответить сообщением'],['open_url','Отправить ссылку'],['notify','Уведомить чат'],['record','Записать в таблицу']].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;kind.append(o);});kind.value=step.type||'reply';kind.onchange=()=>step.type=kind.value;
+     const textInput=document.createElement('input');textInput.placeholder='Текст / шаблон сообщения';textInput.value=step.text||'';textInput.oninput=()=>step.text=textInput.value;
+     const urlInput=document.createElement('input');urlInput.placeholder='URL';urlInput.value=step.url||'';urlInput.oninput=()=>step.url=urlInput.value;
+     const targetInput=document.createElement('input');targetInput.placeholder='Chat ID получателя уведомления';targetInput.value=step.targetChatId||'';targetInput.oninput=()=>step.targetChatId=targetInput.value;
+     const tableInput=document.createElement('select'),none=document.createElement('option');none.value='';none.textContent='Таблица';tableInput.append(none);coordinatorTables.forEach(t=>{const o=document.createElement('option');o.value=t.id;o.textContent=t.name;tableInput.append(o);});tableInput.value=step.tableId||'';tableInput.onchange=()=>step.tableId=tableInput.value;
+     const stepRemove=makeNode('button','btn danger small','Удалить шаг');stepRemove.type='button';stepRemove.onclick=()=>{steps.splice(si,1);renderPrivateMenu();};
+     stepRow.append(kind,textInput);if(step.type==='open_url')stepRow.append(urlInput);if(step.type==='notify')stepRow.append(targetInput);if(step.type==='record')stepRow.append(tableInput);if(step.type==='open_url'&&step.text)stepRow.append(textInput.cloneNode(true));stepRow.append(stepRemove);chain.append(stepRow);
+    });
+    const addStep=makeNode('button','btn secondary small','+ Добавить действие');addStep.type='button';addStep.onclick=()=>{steps.push({type:'reply',text:'Действие выполнено'});renderPrivateMenu();};chain.prepend(chainTitle);chain.append(addStep);row.append(chain);
+   }
+   root.append(row);
+  });
+ };
+ renderItems(menu,0);
  if(!menu.length)root.innerHTML='<div class="empty">Кнопок пока нет. Добавьте первую кнопку меню.</div>';
 }
 function activePrivateMenu(){const p=(coordinatorConfig.profiles||[]).find(x=>x.id===$('privateMenuProfile')?.value);return p?(p.privateMenu||(p.privateMenu=[])):coordinatorConfig.privateMenu;}
-function addPrivateMenuItem(){activePrivateMenu().push({id:'menu_'+Date.now().toString(36),label:'Новая кнопка',action:'reply',response:'',url:'',notifyChatId:'',tableId:'',actions:[]});renderPrivateMenu();}
-async function savePrivateMenu(){const menu=activePrivateMenu();for(let i=menu.length-1;i>=0;i--)if(!String(menu[i].label||'').trim())menu.splice(i,1);const ok=await saveCoordinatorConfig();if(ok)renderPrivateMenu();}
-
-async function loadCoordinatorConfig(){if(coordinatorConfigReady)return;if(coordinatorConfigPromise)return coordinatorConfigPromise;coordinatorConfigPromise=(async()=>{try{const [c,t]=await Promise.all([getJson('/api/assistant-config'),getJson('/api/assistant-tables')]);coordinatorConfig=c.config||coordinatorConfig;coordinatorConfig.privateMenu=Array.isArray(coordinatorConfig.privateMenu)?coordinatorConfig.privateMenu:[];let menuMigrated=false;const scheduleMenu=defaultPrivateMenu.filter(x=>String(x.action||'').startsWith('schedule_'));for(const entry of scheduleMenu){if(!coordinatorConfig.privateMenu.some(x=>x.action===entry.action)){coordinatorConfig.privateMenu.push({...entry});menuMigrated=true;}}for(const profile of coordinatorConfig.profiles||[]){if(profile.customMenuEnabled!==true)continue;profile.privateMenu=Array.isArray(profile.privateMenu)?profile.privateMenu:[];for(const entry of scheduleMenu){if(!profile.privateMenu.some(x=>x.action===entry.action)){profile.privateMenu.push({...entry,id:entry.id+'_profile'});menuMigrated=true;}}}if(menuMigrated)await post('/api/assistant-config',{config:coordinatorConfig});coordinatorTables=t.tables||[];if(!coordinatorTables.length){coordinatorTables=[{id:'tbl_group_chat_register',name:'Табель и блокировки из чата',columns:['Тип записи','Дата','Сотрудник','Часы','Начало','Окончание','Причина / задача','Исходное сообщение','Групповой чат','Автор сообщения'],rows:[]}];await post('/api/assistant-tables',{tables:coordinatorTables});}renderCoordinatorConfig();renderPrivateMenu();coordinatorConfigReady=true;}catch(e){log('Не удалось загрузить настройки Помощника бота: '+e.message,'error');}})();return coordinatorConfigPromise;}
+function addPrivateMenuItem(){activePrivateMenu().push({id:'menu_'+Date.now().toString(36),label:'Новая кнопка',action:'reply',response:'',url:'',notifyChatId:'',tableId:'',actions:[],children:[]});renderPrivateMenu();}
+async function savePrivateMenu(){const menu=activePrivateMenu();const clean=items=>{for(let i=items.length-1;i>=0;i--){const x=items[i];if(!String(x.label||'').trim())items.splice(i,1);else if(Array.isArray(x.children))clean(x.children);}};clean(menu);const ok=await saveCoordinatorConfig();if(ok)renderPrivateMenu();}
+async function loadCoordinatorConfig(){if(coordinatorConfigReady)return;if(coordinatorConfigPromise)return coordinatorConfigPromise;coordinatorConfigPromise=(async()=>{try{const [c,t]=await Promise.all([getJson('/api/assistant-config'),getJson('/api/assistant-tables')]);coordinatorConfig=c.config||coordinatorConfig;coordinatorConfig.privateMenu=Array.isArray(coordinatorConfig.privateMenu)?coordinatorConfig.privateMenu:cloneDefaultMenu();let menuMigrated=false;const migratedMenu=migrateMenuTree(coordinatorConfig.privateMenu);if(JSON.stringify(migratedMenu)!==JSON.stringify(coordinatorConfig.privateMenu)){coordinatorConfig.privateMenu=migratedMenu;menuMigrated=true;}for(const profile of coordinatorConfig.profiles||[]){if(profile.customMenuEnabled!==true)continue;profile.privateMenu=Array.isArray(profile.privateMenu)?profile.privateMenu:[];const migratedProfile=migrateMenuTree(profile.privateMenu);if(JSON.stringify(migratedProfile)!==JSON.stringify(profile.privateMenu)){profile.privateMenu=migratedProfile;menuMigrated=true;}}if(menuMigrated)await post('/api/assistant-config',{config:coordinatorConfig});coordinatorTables=t.tables||[];if(!coordinatorTables.length){coordinatorTables=[{id:'tbl_group_chat_register',name:'Табель и блокировки из чата',columns:['Тип записи','Дата','Сотрудник','Часы','Начало','Окончание','Причина / задача','Исходное сообщение','Групповой чат','Автор сообщения'],rows:[]}];await post('/api/assistant-tables',{tables:coordinatorTables});}renderCoordinatorConfig();renderPrivateMenu();coordinatorConfigReady=true;}catch(e){log('Не удалось загрузить настройки Помощника бота: '+e.message,'error');}})();return coordinatorConfigPromise;}
 async function saveCoordinatorConfig(){try{const c=await post('/api/assistant-config',{config:coordinatorConfig});const t=await post('/api/assistant-tables',{tables:coordinatorTables});if(c.ok===false||t.ok===false)throw Error(c.description||t.description||'Сервер отклонил сохранение');log('Настройки бота и таблицы сохранены','success');renderCoordinatorConfig();return true;}catch(e){log('Не удалось сохранить настройки: '+e.message,'error');alert('Не удалось сохранить настройки: '+e.message);return false;}}
 let assistantSaveTimer=null;function queueAssistantSave(){clearTimeout(assistantSaveTimer);assistantSaveTimer=setTimeout(()=>saveCoordinatorConfig(),500);}
 function configRow(title,meta,onDelete,onEdit){const row=makeNode('div','config-row'),copy=makeNode('div','config-row-copy'),strong=makeNode('strong','',title),small=makeNode('small','',meta),tools=makeNode('div','actions'),del=makeNode('button','btn danger small','Удалить');copy.append(strong,small);del.type='button';del.onclick=async()=>{const result=onDelete?await onDelete():true;if(result===false)return;await saveCoordinatorConfig();renderCoordinatorConfig();renderPrivateMenu();};tools.append(del);if(onEdit){const edit=makeNode('button','btn secondary small','Изменить');edit.type='button';edit.onclick=async()=>{const result=await onEdit();if(result!==false){await saveCoordinatorConfig();renderCoordinatorConfig();renderPrivateMenu();}};tools.prepend(edit);}row.append(copy,tools);return row;}
