@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f4f6fb"><title>VK Teams · Bot Panel</title><link rel="stylesheet" href="/assets/css/app.css"></head><body>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f4f6fb"><title>VK Teams · Bot Panel</title><link rel="stylesheet" href="/assets/css/app.css"><link rel="stylesheet" href="/assets/css/schedule.css"></head><body>
 <svg aria-hidden="true" width="0" height="0" style="position:absolute">
 <symbol id="bot" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="13" rx="3"/><path d="M12 3v4M9 13h.01M15 13h.01M9 17h6M2 12h2m16 0h2"/></symbol>
 <symbol id="settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19 15 2 1-2 4-2-1-2 1v2H9v-2l-2-1-2 1-2-4 2-1v-2l-2-1 2-4 2 1 2-1V6h6v2l2 1 2-1 2 4-2 1z"/></symbol>
@@ -19,7 +19,7 @@
   <div class="nav-caption">ОБЩЕНИЕ</div>
   <nav class="main-nav" aria-label="Основная навигация">
     <button class="nav-item active" data-view="messages"><svg class="icon"><use href="#send"/></svg><span>Сообщения</span></button>
-    <button class="nav-item" data-view="workspaces"><svg class="icon"><use href="#users"/></svg><span>Смены и пространства</span></button>
+    <button class="nav-item" data-view="schedule"><svg class="icon"><use href="#file"/></svg><span>Графики и расписание</span></button>
     <div class="nav-caption nav-caption-section">НАСТРОЙКА БОТА</div>
     <button class="nav-item" data-view="assistant"><svg class="icon"><use href="#bot"/></svg><span>Настройки бота</span></button>
     <button class="nav-item" data-view="automation"><svg class="icon"><use href="#settings"/></svg><span>Триггеры и макросы</span></button>
@@ -36,7 +36,7 @@
 <div class="page-heading"><div><div class="eyebrow">РАБОЧЕЕ ПРОСТРАНСТВО</div><h1 id="pageTitle">Личные сообщения</h1><p id="pageSubtitle">Отправка сообщений и управление диалогами</p></div><div class="page-heading-actions" id="pageActions"></div></div>
 <main class="view-host">
 <section class="view-panel active" id="view-messages" data-title="Личные сообщения" data-subtitle="Отправка сообщений и управление диалогами"><div class="view-loading">Загрузка раздела…</div></section>
-<section class="view-panel" id="view-workspaces" data-title="Рабочие пространства смен" data-subtitle="Собирайте активных сотрудников и чаты в отдельные пространства"><div class="view-loading">Загрузка раздела…</div></section>
+<section class="view-panel" id="view-workspaces" data-title="Рабочие пространства смен" data-subtitle="Собирайте активных сотрудников и чаты в отдельные пространства"><div class="view-loading">Загрузка раздела…</div></section>\n<section class="view-panel" id="view-schedule" data-title="Графики и расписание" data-subtitle="Импортируйте готовый график, просматривайте смены и согласовывайте заявки"><div class="view-loading">Загрузка раздела…</div></section>
 <section class="view-panel" id="view-automation" data-title="Автоматизация" data-subtitle="Настраивайте реакции на сообщения и нажатия кнопок"><div class="view-loading">Загрузка раздела…</div></section>
 <section class="view-panel" id="view-assistant" data-title="Настройки бота" data-subtitle="Меню личных сообщений, поведение, правила и интеграции"><div class="view-loading">Загрузка раздела…</div></section>
 <section class="view-panel" id="view-broadcast" data-title="Массовые рассылки" data-subtitle="Управление получателями и отправкой сообщений"><div class="view-loading">Загрузка раздела…</div></section>
@@ -46,5 +46,5 @@
 </main><footer>VK Teams Bot Panel <span>·</span> Локальное приложение</footer></div></div>
 <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 <script>
-(async()=>{const files={settings:'settings',messages:'messages',workspaces:'workspaces',automation:'automation',assistant:'assistant',broadcast:'broadcast',directory:'directory',activity:'activity'};for(const [view,file] of Object.entries(files)){const r=await fetch('/views/'+file+'.html');if(!r.ok)throw Error('Не удалось загрузить раздел '+file);document.getElementById('view-'+view).innerHTML=await r.text();}const s=document.createElement('script');s.src='/assets/js/app.js';document.body.appendChild(s);})();
+(async()=>{const files={settings:'settings',messages:'messages',schedule:'schedule',automation:'automation',assistant:'assistant',broadcast:'broadcast',directory:'directory',activity:'activity'};for(const [view,file] of Object.entries(files)){const r=await fetch('/views/'+file+'.html');if(!r.ok)throw Error('Не удалось загрузить раздел '+file);document.getElementById('view-'+view).innerHTML=await r.text();}const g=document.createElement('script');g.src='/assets/js/group-tabulator.js';await new Promise((ok,no)=>{g.onload=ok;g.onerror=no;document.body.appendChild(g);});const s=document.createElement('script');s.src='/assets/js/app.js';s.onload=()=>{const q=document.createElement('script');q.src='/assets/js/schedule.js';document.body.appendChild(q);};document.body.appendChild(s);})();
 </script></body></html>

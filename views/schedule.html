@@ -1,0 +1,41 @@
+<section class="schedule-page">
+ <section class="card wide">
+  <div class="head"><div class="iconbox"><svg class="icon"><use href="#file"/></svg></div><div><h2>Импорт готового графика</h2><p>Загрузите Excel, который сформировала ваша программа. Исходный файл не изменяется.</p></div></div>
+  <div class="schedule-import-row"><div><label for="scheduleFile">Файл графика (.xlsx)</label><input id="scheduleFile" type="file" accept=".xlsx,.xls"></div><button class="btn" id="schedulePreviewBtn" type="button">Проверить файл</button></div>
+  <div class="schedule-note">Ожидаются листы «График», «Сводка» и «Смены». Перед сохранением покажу количество сотрудников, назначений и предупреждения. Ручные и согласованные изменения не перезаписываются автоматически.</div>
+  <div id="scheduleImportPreview" class="schedule-preview" hidden></div>
+  <div id="scheduleImportStatus" class="schedule-status" aria-live="polite"></div>
+ </section>
+ <section class="schedule-stats" id="scheduleStats">
+  <div class="schedule-stat"><span>Месяц</span><strong>График ещё не загружен</strong></div><div class="schedule-stat"><span>Сотрудники</span><strong>—</strong></div><div class="schedule-stat"><span>Назначения</span><strong>—</strong></div><div class="schedule-stat"><span>Часы</span><strong>—</strong></div>
+ </section>
+ <section class="layout schedule-layout">
+  <section class="card schedule-calendar-card">
+   <div class="schedule-section-head"><div><h2>Календарь смен</h2><p id="scheduleMonthLabel">Нет импортированного графика</p></div><div class="schedule-month-controls"><button class="btn secondary small" id="schedulePrevMonth" type="button">←</button><button class="btn secondary small" id="scheduleToday" type="button">К графику</button><button class="btn secondary small" id="scheduleNextMonth" type="button">→</button></div></div>
+   <div class="schedule-calendar" id="scheduleCalendar"><div class="empty">Сначала импортируйте Excel-график.</div></div>
+   <div class="schedule-legend"><span><i class="shift-dot work"></i>Рабочая смена</span><span><i class="shift-dot off"></i>Выходной</span><span><i class="shift-dot absence"></i>Отсутствие</span></div>
+  </section>
+  <section class="card schedule-day-card">
+   <div class="schedule-section-head"><div><h2 id="scheduleDayTitle">Состав дня</h2><p id="scheduleDaySubtitle">Выберите день календаря</p></div></div>
+   <div id="scheduleDayList" class="schedule-day-list"><div class="empty">Здесь появятся смены выбранного дня.</div></div>
+  </section>
+ </section>
+ <section class="card wide">
+  <div class="schedule-section-head"><div><h2>Заявки сотрудников</h2><p>Запросы на изменение расписания и решения руководителя</p></div><span id="scheduleRequestCount" class="hint">0 заявок</span></div>
+  <div class="schedule-request-form">
+   <div><label for="scheduleRequestEmployee">Сотрудник</label><select id="scheduleRequestEmployee"><option value="">Выберите сотрудника</option></select></div>
+   <div><label for="scheduleRequestType">Тип заявки</label><select id="scheduleRequestType"><option value="day_off">Выходной / отгул</option><option value="vacation">Отпуск</option><option value="sick">Больничный</option><option value="swap">Обмен сменами</option><option value="change">Изменить смену</option><option value="other">Другое</option></select></div>
+   <div><label for="scheduleRequestFrom">С даты</label><input id="scheduleRequestFrom" type="date"></div>
+   <div><label for="scheduleRequestTo">По дату</label><input id="scheduleRequestTo" type="date"></div>
+   <div class="schedule-request-wide"><label for="scheduleRequestComment">Комментарий / пожелание</label><textarea id="scheduleRequestComment" rows="2" placeholder="Укажите причину или предложенный вариант обмена"></textarea></div>
+   <div class="schedule-request-wide actions"><button class="btn" id="scheduleRequestSubmit" type="button">Создать заявку</button></div>
+  </div>
+  <div id="scheduleRequests" class="schedule-requests"><div class="empty">Заявок пока нет.</div></div>
+ </section>
+ <section class="layout">
+  <section class="card"><div class="schedule-section-head"><div><h2>Покрытие по дням</h2><p>Фактические значения и план из листа «Сводка»</p></div></div><div id="scheduleCoverage" class="schedule-coverage"><div class="empty">Нет данных покрытия.</div></div></section>
+  <section class="card"><div class="schedule-section-head"><div><h2>История импорта</h2><p>Когда и какой файл загружали</p></div></div><div id="scheduleImports" class="schedule-history"><div class="empty">История появится после импорта.</div></div></section>
+ </section>
+ <section class="card wide"><div class="schedule-section-head"><div><h2>Справочник смен</h2><p>Коды и значения из листа «Смены»</p></div></div><div id="scheduleShiftTypes" class="schedule-shift-grid"><div class="empty">Нет справочника смен.</div></div><p class="schedule-note">Важно: «В» — отдельная рабочая смена на 8 часов. Выходной обозначается только символом «—». Ночная смена хранится по дате её начала.</p></section>
+ <section class="card wide"><div class="schedule-section-head"><div><h2>Журнал действий</h2><p>Импорт графиков и решения по заявкам</p></div></div><div id="scheduleAudit" class="schedule-history"><div class="empty">Записей пока нет.</div></div></section>
+</section>

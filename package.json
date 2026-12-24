@@ -44,5 +44,8 @@
       "artifactName": "VK-Teams-Bot-Panel-${version}-portable.${ext}",
       "requestExecutionLevel": "user"
     }
+  },
+  "dependencies": {
+    "xlsx": "^0.18.5"
   }
 }

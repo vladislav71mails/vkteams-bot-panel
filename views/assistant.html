@@ -1,5 +1,5 @@
 <section class="layout">
- <nav class="bot-settings-jump"><a href="#privateMenuSettings">Меню в ЛС</a><a href="#botCapabilities">Возможности</a><a href="#botProfiles">Правила чатов</a><a href="#botTables">Мини-таблицы</a><a href="#botRules">Автоматизация</a></nav>\n <section class="card wide assistant-card">
+ <nav class="bot-settings-jump"><a href="#privateMenuSettings">Меню в ЛС</a><a href="#botCapabilities">Возможности</a><a href="#botProfiles">Правила чатов</a><a href="#botTables">Мини-таблицы</a><a href="#groupTabulator">Табель из чата</a><a href="#botRules">Автоматизация</a></nav>\n <section class="card wide assistant-card">
   <div class="head"><div class="iconbox"><svg class="icon"><use href="#bot"/></svg></div><div><h2>Помощник бота</h2><p>Настройте меню личных сообщений, сценарии, правила для разных чатов и интеграции — без редактирования кода.</p></div></div>
   <div id="assistantThread" class="assistant-thread"><div class="assistant-message assistant"><strong>Помощник бота</strong><p>Привет! Я помогу работать с диалогами, сменами, чатами и автоматизацией. Мои ответы и действия настраиваются ниже.</p><div class="assistant-actions"><button class="btn secondary small" data-assistant-action="chats">Показать чаты</button><button class="btn secondary small" data-assistant-action="workspace">Создать смену</button><button class="btn secondary small" data-assistant-action="automation">Настроить триггеры</button></div></div></div>
   <div class="assistant-composer"><input id="assistantInput" placeholder="Напишите Помощнику бота…" autocomplete="off"><button class="btn" id="btnAssistantSend" type="button">Отправить</button></div>
@@ -40,6 +40,16 @@
   </div>
   <button class="btn secondary small" id="btnTableAdd">+ Создать таблицу</button>
   <div id="tableList" class="config-list"></div>
+ </section>
+ <section class="card wide coordinator-config" id="groupTabulator">
+  <div class="section-head"><div><h2>Табель и блокировки из группового чата</h2><p>Бот разбирает новые сообщения с тегами #КТабелю и #Блок. Записи сначала попадают на проверку, затем добавляются в выбранную мини-таблицу.</p></div><button class="btn secondary" id="btnGroupTabRefresh" type="button">Обновить</button></div>
+  <div class="config-grid">
+   <label>Групповой чат<select id="groupTabChat"><option value="">Любой групповой чат</option></select></label>
+   <label>Таблица для подтверждённых записей<select id="groupTabTable"><option value="">Выберите мини-таблицу</option></select></label>
+  </div>
+  <div class="notice">Бот видит сообщения, поступающие после добавления его в группу и включения приёма событий. Старую историю чата Bot API не предоставляет для ретроспективного чтения. Неоднозначные имена и даты нужно проверить вручную.</div>
+  <div class="section-head"><div><h3>Ожидают проверки</h3><p id="groupTabCount">0 записей</p></div><button class="btn" id="btnGroupTabApproveAll" type="button">Подтвердить выбранные</button></div>
+  <div id="groupTabPending" class="config-list"><div class="empty">Новых записей пока нет.</div></div>
  </section>
  <section class="card wide coordinator-config" id="botRules">
   <div class="section-head"><div><h2>Автоматическая запись по тегам</h2><p>Если в выбранном чате появляется сообщение с тегом, Помощник бота добавит строку в указанную мини-таблицу.</p></div></div>
