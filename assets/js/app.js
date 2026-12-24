@@ -346,7 +346,7 @@ async function respondScheduleButton(chatId,user,period){
  const schedule=shiftScheduleCache?.schedule;if(!schedule){await api('messages/sendText',{chatId,text:'График пока не загружен. Уточните расписание у руководителя.'});return;}
  const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),now.getDate()),end=new Date(start);
  const dateKey=d=>localIsoDate(d),periodTitle={schedule_today:'сегодня',schedule_tomorrow:'завтра',schedule_week:'на текущей неделе',schedule_month:'на текущем месяце'}[period]||'на выбранный период';
- if(period==='schedule_tomorrow')start.setDate(start.getDate()+1);
+ if(period==='schedule_tomorrow'){start.setDate(start.getDate()+1);end.setTime(start.getTime());}
  else if(period==='schedule_week'){const day=(start.getDay()+6)%7;start.setDate(start.getDate()-day);end.setTime(start.getTime());end.setDate(start.getDate()+6);}
  else if(period==='schedule_month'){start.setDate(1);end.setFullYear(start.getFullYear(),start.getMonth()+1,0);}
  else end.setTime(start.getTime());
