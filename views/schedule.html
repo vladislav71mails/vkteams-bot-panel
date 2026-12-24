@@ -20,6 +20,24 @@
    <div id="scheduleDayList" class="schedule-day-list"><div class="empty">Здесь появятся смены выбранного дня.</div></div>
   </section>
  </section>
+ <section class="card wide" id="scheduleEmployeeWorkspace">
+  <div class="schedule-section-head"><div><h2>Поиск и управление сменами сотрудника</h2><p>Найдите сотрудника из общего справочника, посмотрите часы и назначьте смену вручную.</p></div></div>
+  <div class="schedule-employee-search"><label for="scheduleEmployeeSearch">Поиск по фамилии, имени или должности</label><input id="scheduleEmployeeSearch" type="search" placeholder="Начните вводить фамилию или имя…"><div id="scheduleEmployeeResults" class="schedule-employee-results"></div></div>
+  <div id="scheduleEmployeeSummary" class="schedule-employee-summary"><div class="empty">Выберите сотрудника, чтобы увидеть его смены и часы.</div></div>
+  <div class="schedule-manual-form">
+   <h3 id="scheduleManualTitle">Добавить смену вручную</h3>
+   <input id="scheduleManualEntryId" type="hidden">
+   <div><label for="scheduleManualEmployee">Сотрудник</label><select id="scheduleManualEmployee"><option value="">Выберите сотрудника</option></select></div>
+   <div><label for="scheduleManualDate">Дата</label><input id="scheduleManualDate" type="date"></div>
+   <div><label for="scheduleManualShift">Тип смены</label><select id="scheduleManualShift"><option value="">Выберите смену</option></select></div>
+   <div><label for="scheduleManualStatus">Статус</label><select id="scheduleManualStatus"><option value="working">Рабочая смена</option><option value="day_off">Выходной</option><option value="absence">Отсутствие</option></select></div>
+   <div><label for="scheduleManualStart">Начало</label><input id="scheduleManualStart" type="time"></div>
+   <div><label for="scheduleManualEnd">Окончание</label><input id="scheduleManualEnd" type="time"></div>
+   <div><label for="scheduleManualHours">Часы</label><input id="scheduleManualHours" type="number" min="0" max="24" step="0.5" value="8"></div>
+   <div class="schedule-request-wide"><label for="scheduleManualComment">Комментарий</label><input id="scheduleManualComment" type="text" maxlength="500" placeholder="Необязательно"></div>
+   <div class="schedule-request-wide actions"><button class="btn" id="scheduleManualSave" type="button">Сохранить смену</button><button class="btn secondary" id="scheduleManualCancel" type="button">Очистить форму</button></div>
+  </div>
+ </section>
  <section class="card wide">
   <div class="schedule-section-head"><div><h2>Заявки сотрудников</h2><p>Запросы на изменение расписания и решения руководителя</p></div><span id="scheduleRequestCount" class="hint">0 заявок</span></div>
   <div class="schedule-request-form">
