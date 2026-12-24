@@ -6,7 +6,7 @@ const DATA_DIR=path.resolve(process.env.VKTEAMS_DATA_DIR||__dirname);fs.mkdirSyn
 const dataFile=name=>path.join(DATA_DIR,name);
 const DEFAULT_API='https://myteam.mail.ru/bot/v1',FILE=dataFile('config.local.json'),EMPLOYEES_FILE=dataFile('employees.local.json'),CONVERSATIONS_FILE=dataFile('conversations.local.json'),MACROS_FILE=dataFile('macros.local.json'),CHATS_FILE=dataFile('chats.local.json'),WORKSPACES_FILE=dataFile('workspaces.local.json'),TRIGGERS_FILE=dataFile('triggers.local.json');
 const ASSISTANT_CONFIG_FILE=dataFile('assistant-config.local.json'),ASSISTANT_TABLES_FILE=dataFile('assistant-tables.local.json'),UI_PREFERENCES_FILE=dataFile('ui-preferences.local.json');
-const APP_VERSION='2026.12.24-schedule-workspace-5';
+const APP_VERSION='2026.12.24-nested-bot-flows-1';
 const ALLOWED=new Set(['self/get','messages/sendText','events/get','chats/getInfo','messages/answerCallbackQuery']);
 function validBase(s){try{const u=new URL(s);return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password;}catch{return false;}}
 function settings(){try{const x=JSON.parse(fs.readFileSync(FILE,'utf8'));return {token:String(x.token||''),apiBase:validBase(x.apiBase)?x.apiBase.replace(/\/+$/,''):DEFAULT_API,broadcastDomain:String(x.broadcastDomain||''),broadcastDelay:Math.min(10000,Math.max(50,Number(x.broadcastDelay)||250))};}catch{return {token:'',apiBase:DEFAULT_API,broadcastDomain:'',broadcastDelay:250};}}
