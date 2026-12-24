@@ -209,7 +209,7 @@ function eventPayload(e){return e&&e.payload&&typeof e.payload==='object'?e.payl
 function eventChat(p){return p.chat||p.conversation||p.chatInfo||p.message?.chat||p.callbackQuery?.message?.chat||p.callback_query?.message?.chat||p.callback?.message?.chat||{};}
 function eventChatId(p){const c=eventChat(p),u=eventUser(p);return String(c.chatId||c.chat_id||c.id||p.chatId||p.chat_id||p.conversationId||u.userId||u.user_id||u.id||'').trim();}
 function eventUser(p){return p.from||p.from_||p.fromUser||p.user||p.sender||p.from_user||p.message?.from||p.message?.from_||p.callbackQuery?.from||p.callback_query?.from||p.callback?.from||{};}
-function profileAvatar(u){const a=u.avatarUrl||u.avatar_url||u.avatar||u.photoUrl||u.photo_url||u.photo||u.picture||'';if(typeof a==='string'&&/^https?:\/\//i.test(a))return a; if(a&&typeof a==='object'){const v=a.url||a.href||a.src||'';if(/^https?:\/\//i.test(v))return v;}return '';}
+function profileAvatar(u){const a=u.avatarUrl||u.avatar_url||u.avatar||u.photoUrl||u.photo_url||u.photo||u.picture||'';if(typeof a==='string'&&/^https?:\/\//i.test(a))return a;const item=Array.isArray(a)?a[0]:a;if(item&&typeof item==='object'){const v=item.url||item.href||item.src||item.photoUrl||item.photo_url||'';if(typeof v==='string'&&/^https?:\/\//i.test(v))return v;}return '';}
 function profileName(u){return [u.firstName||u.first_name,u.lastName||u.last_name].filter(Boolean).join(' ').trim()||u.name||u.fullName||u.full_name||u.nick||u.username||u.userId||u.user_id||'';}
 function ensureChat(p,eventType){
  const c=eventChat(p),u=eventUser(p),userId=String(u.userId||u.user_id||u.id||''),chatId=eventChatId(p)||userId;
@@ -343,7 +343,7 @@ function openMacroEditor(focusMacroId=''){
  const root=$('macroEditorList');root.innerHTML='';
  macroItems.forEach((m,i)=>{
   if(!Array.isArray(m.buttons))m.buttons=[];
-  const row=makeNode('div','macro-editor-item'),title=document.createElement('input'),body=document.createElement('textarea'),del=makeNode('button','btn danger small','Удалить');
+  const row=makeNode('div','macro-editor-item'+(focusMacroId===m.id?' focused':'')),title=document.createElement('input'),body=document.createElement('textarea'),del=makeNode('button','btn danger small','Удалить');
   title.value=m.title;body.value=m.text;title.setAttribute('aria-label','Название шаблона');body.setAttribute('aria-label','Текст шаблона');title.oninput=()=>m.title=title.value;body.oninput=()=>m.text=body.value;del.onclick=()=>{macroItems.splice(i,1);openMacroEditor();};
   const actionBox=makeNode('div','macro-action-editor'),label=makeNode('strong','','Кнопки действий'),controls=makeNode('div','macro-action-controls'),caption=document.createElement('input'),pick=document.createElement('select'),addButton=makeNode('button','btn secondary small','Добавить кнопку');
   caption.placeholder='Подпись кнопки';const usableTriggers=automationTriggers.filter(t=>t.event==='callback'&&t.enabled!==false&&String(t.targetChatId||'').trim());pick.innerHTML='<option value="">Выберите активный триггер…</option>'+usableTriggers.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.title)+'</option>').join('');if(!usableTriggers.length)pick.disabled=true;
