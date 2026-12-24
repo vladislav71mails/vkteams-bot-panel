@@ -174,7 +174,7 @@ function initMessenger(){
  $('btnMacroSave').onclick=saveMacroEditor;$('macroModal').addEventListener('click',e=>{if(e.target===$('macroModal'))$('macroModal').hidden=true;});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('macroModal').hidden)$('macroModal').hidden=true;});
  $('messageText').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();send();}});
- loadConversations();loadMacros();renderEmployeeSuggestions();
+ loadConversations();loadMacros().then(renderAutomationMacros);renderEmployeeSuggestions();
 }
 initMessenger();
 
@@ -216,8 +216,20 @@ async function saveKnownChats(){try{await post('/api/chats',{chats:knownChats});
 async function saveShiftWorkspaces(){try{await post('/api/workspaces',{workspaces:shiftWorkspaces});}catch(e){log('Не удалось сохранить рабочие пространства: '+e.message,'error');}}
 async function saveAutomationTriggers(){try{const d=await post('/api/triggers',{triggers:automationTriggers});if(Number(d.count)!==automationTriggers.length)throw Error('Сервер сохранил '+(d.count??'неизвестно')+' из '+automationTriggers.length+' триггеров. Проверьте версию server.js.');log('Триггеры сохранены: '+d.count,'success');return true;}catch(e){log('Не удалось сохранить триггеры: '+e.message,'error');return false;}}
 async function loadExtendedData(){
- try{const [c,w,t]=await Promise.all([getJson('/api/chats'),getJson('/api/workspaces'),getJson('/api/triggers')]);const stored=Array.isArray(c.chats)?c.chats:[],merged=[...stored,...knownChats.filter(x=>!stored.some(y=>y.chatId===x.chatId))],hadLocalChats=merged.length>stored.length;knownChats=merged;extendedDataLoaded=true;shiftWorkspaces=Array.isArray(w.workspaces)?w.workspaces:[];automationTriggers=Array.isArray(t.triggers)?t.triggers:[];if(!t.configured){automationTriggers=defaultTriggerExamples();if(await saveAutomationTriggers())log('Добавлены примеры триггеров. Укажите адресата и включите нужные правила.','success');else automationTriggers=[];}renderConversationList();if(hadLocalChats)saveKnownChats();renderWorkspaceUI();renderTriggerList();renderMacroSelect();if(pendingAutoStart&&!isPolling){pendingAutoStart=false;startPoll();}}
- catch(e){log('Не удалось загрузить расширенные настройки: '+e.message,'error');}
+ const tasks=await Promise.allSettled([getJson('/api/chats'),getJson('/api/workspaces'),getJson('/api/triggers')]);
+ const [chatResult,workspaceResult,triggerResult]=tasks;
+ if(chatResult.status==='fulfilled'){
+  const stored=Array.isArray(chatResult.value.chats)?chatResult.value.chats:[],merged=[...stored,...knownChats.filter(x=>!stored.some(y=>y.chatId===x.chatId))],hadLocalChats=merged.length>stored.length;
+  knownChats=merged;if(hadLocalChats)saveKnownChats();
+ }else log('Не удалось загрузить список чатов: '+chatResult.reason.message,'error');
+ if(workspaceResult.status==='fulfilled')shiftWorkspaces=Array.isArray(workspaceResult.value.workspaces)?workspaceResult.value.workspaces:[];
+ else log('Не удалось загрузить рабочие пространства: '+workspaceResult.reason.message,'error');
+ if(triggerResult.status==='fulfilled'){
+  const t=triggerResult.value;automationTriggers=Array.isArray(t.triggers)?t.triggers:[];
+  if(!t.configured){automationTriggers=defaultTriggerExamples();if(!await saveAutomationTriggers())automationTriggers=[];else log('Добавлены примеры триггеров. Укажите адресата и включите нужные правила.','success');}
+ }else{automationTriggers=[];log('Не удалось загрузить триггеры: '+triggerResult.reason.message,'error');}
+ extendedDataLoaded=true;renderConversationList();renderWorkspaceUI();renderTriggerList();renderMacroSelect();renderAutomationMacros();
+ if(pendingAutoStart&&!isPolling){pendingAutoStart=false;startPoll();}
 }
 function chatRecord(id){return knownChats.find(x=>x.chatId===id)||null;}
 function avatarNode(title,url,cls='conversation-avatar'){
@@ -329,7 +341,12 @@ function openMacroEditor(){
  $('macroModal').hidden=false;
 }
 function renderMacroButtonList(m,root){root.innerHTML='';(m.buttons||[]).forEach((b,i)=>{const chip=makeNode('span','macro-action-chip',b.text+' · '+(automationTriggers.find(t=>t.id===b.triggerId)?.title||'триггер'));const x=makeNode('button','','×');x.type='button';x.onclick=()=>{m.buttons.splice(i,1);renderMacroButtonList(m,root);};chip.append(x);root.append(chip);});}
-async function saveMacroEditor(){macroItems=macroItems.filter(x=>x.title.trim()&&x.text.trim());try{await post('/api/macros',{macros:macroItems});$('macroModal').hidden=true;renderMacroSelect();log('Шаблоны и кнопки действий сохранены','success');}catch(e){alert('Не удалось сохранить шаблоны: '+e.message);}}
+async function saveMacroEditor(){
+ const cleaned=macroItems.filter(x=>String(x.title||'').trim()&&String(x.text||'').trim());
+ try{const d=await post('/api/macros',{macros:cleaned});if(Number(d.count)!==cleaned.length)throw Error('Сервер сохранил '+(d.count??'неизвестно')+' из '+cleaned.length+' макросов. Проверьте версию server.js.');
+  macroItems=cleaned;$('macroModal').hidden=true;renderMacroSelect();renderAutomationMacros();log('Шаблоны и кнопки действий сохранены: '+d.count,'success');
+ }catch(e){alert('Не удалось сохранить шаблоны: '+e.message);log('Ошибка сохранения макросов: '+e.message,'error');}
+}
 async function send(){
  const id=activeChatId||$('chatId').value.trim(),raw=$('messageText').value.trim();if(!id)return alert('Сначала найдите сотрудника или выберите чат.');if(!raw)return alert('Введите текст сообщения.');
  const p=parse(raw),b=$('btnSend');let keyboard;try{keyboard=getKeyboard(dmKeyboardRows);}catch(e){alert(e.message);return;}
@@ -495,14 +512,73 @@ function defaultTriggerExamples(){return [
  {id:'sample_message_late',title:'Пример · Сотрудник опаздывает',event:'message',chatId:'',contains:'опоздаю',callbackData:'',targetChatId:'',message:'Сотрудник {сотрудник} сообщил: «{текст}». Отдел: {отдел}.',enabled:false,sample:true},
  {id:'sample_message_help',title:'Пример · Запрос помощи по сообщению',event:'message',chatId:'',contains:'нужна помощь',callbackData:'',targetChatId:'',message:'Сотрудник {сотрудник} написал, что ему нужна помощь. Отдел: {отдел}.',enabled:false,sample:true}
 ];}
-function resetTriggerForm(){editingTriggerId='';['triggerTitle','triggerChatId','triggerContains','triggerCallbackData','triggerTargetChatId','triggerMessage'].forEach(id=>$(id).value='');$('triggerEvent').value='message';$('triggerContainsWrap').hidden=false;$('triggerCallbackWrap').hidden=true;$('btnTriggerSave').textContent='Сохранить триггер';$('btnTriggerCancel').hidden=true;}
-function editTrigger(id){const t=automationTriggers.find(x=>x.id===id);if(!t)return;editingTriggerId=id;$('triggerTitle').value=t.title||'';$('triggerEvent').value=t.event||'message';$('triggerChatId').value=t.chatId||'';$('triggerContains').value=t.contains||'';$('triggerCallbackData').value=t.callbackData||'';$('triggerTargetChatId').value=t.targetChatId||'';$('triggerMessage').value=t.message||'';$('triggerContainsWrap').hidden=t.event!=='message';$('triggerCallbackWrap').hidden=t.event!=='callback';$('btnTriggerSave').textContent='Сохранить изменения';$('btnTriggerCancel').hidden=false;$('triggerTitle').scrollIntoView({behavior:'smooth',block:'center'});$('triggerTitle').focus();}
+function resetTriggerForm(){editingTriggerId='';if($('triggerEditorTitle'))$('triggerEditorTitle').textContent='Новое правило';if($('triggerEditorState'))$('triggerEditorState').textContent='Черновик';['triggerTitle','triggerChatId','triggerContains','triggerCallbackData','triggerTargetChatId','triggerMessage'].forEach(id=>$(id).value='');$('triggerEvent').value='message';$('triggerContainsWrap').hidden=false;$('triggerCallbackWrap').hidden=true;$('btnTriggerSave').textContent='Сохранить триггер';$('btnTriggerCancel').hidden=true;}
+function editTrigger(id){const t=automationTriggers.find(x=>x.id===id);if(!t)return;editingTriggerId=id;if($('triggerEditorTitle'))$('triggerEditorTitle').textContent='Редактирование правила';if($('triggerEditorState'))$('triggerEditorState').textContent=t.enabled===false?'Выключено':'Активно';renderTriggerList();$('triggerTitle').value=t.title||'';$('triggerEvent').value=t.event||'message';$('triggerChatId').value=t.chatId||'';$('triggerContains').value=t.contains||'';$('triggerCallbackData').value=t.callbackData||'';$('triggerTargetChatId').value=t.targetChatId||'';$('triggerMessage').value=t.message||'';$('triggerContainsWrap').hidden=t.event!=='message';$('triggerCallbackWrap').hidden=t.event!=='callback';$('btnTriggerSave').textContent='Сохранить изменения';$('btnTriggerCancel').hidden=false;$('triggerTitle').scrollIntoView({behavior:'smooth',block:'center'});$('triggerTitle').focus();}
 function renderTriggerList(){
- const root=$('triggerList');if(!root)return;root.innerHTML='';if(!automationTriggers.length){root.innerHTML='<div class="empty">Триггеров пока нет. Создайте первое правило выше.</div>';return;}
- automationTriggers.forEach(t=>{
-  const row=makeNode('article','trigger-row'),copy=makeNode('div','trigger-copy'),title=makeNode('strong','',t.title),desc=makeNode('span','',(t.event==='callback'?'Нажатие кнопки':'Новое сообщение')+(t.chatId?' · чат '+t.chatId:'')+(t.contains?' · содержит «'+t.contains+'»':'')+' → '+(t.targetChatId||'адресат не задан')),status=makeNode('span',t.enabled===false?'trigger-status disabled':'trigger-status',t.enabled===false?(t.targetChatId?'Отключён':'Пример · настройте адресата'):'Активен'),actions=makeNode('div','actions'),edit=makeNode('button','btn secondary small','Редактировать'),toggle=makeNode('button','btn secondary small',t.enabled===false?'Включить':'Выключить'),del=makeNode('button','btn danger small','Удалить');
-  copy.append(title,desc,status);edit.type=toggle.type=del.type='button';edit.onclick=()=>editTrigger(t.id);toggle.disabled=!t.targetChatId;toggle.title=t.targetChatId?'Включить или отключить правило':'Сначала укажите адресата в настройках триггера';toggle.onclick=async()=>{const old=t.enabled;t.enabled=t.enabled===false;if(!await saveAutomationTriggers()){t.enabled=old;return;}renderTriggerList();renderMacroSelect();};del.onclick=async()=>{if(!confirm('Удалить триггер «'+t.title+'»?'))return;const old=automationTriggers.slice();automationTriggers=automationTriggers.filter(x=>x.id!==t.id);if(!await saveAutomationTriggers()){automationTriggers=old;return;}if(editingTriggerId===t.id)resetTriggerForm();renderTriggerList();renderMacroSelect();};actions.append(edit,toggle,del);row.append(copy,actions);root.append(row);
+ const root=$('triggerList');if(!root)return;
+ const q=String($('triggerSearch')?.value||'').trim().toLocaleLowerCase('ru'),filter=$('triggerStatusFilter')?.value||'all';
+ const filtered=automationTriggers.filter(t=>{
+  const hay=[t.title,t.message,t.contains,t.targetChatId,t.chatId,t.event].join(' ').toLocaleLowerCase('ru');
+  if(q&&!hay.includes(q))return false;
+  if(filter==='enabled'&&t.enabled===false)return false;
+  if(filter==='disabled'&&t.enabled!==false)return false;
+  if(filter==='draft'&&String(t.targetChatId||'').trim())return false;
+  return true;
  });
+ const count=$('triggerCount');if(count)count.textContent=String(automationTriggers.length);
+ const meta=$('triggerListMeta');if(meta)meta.textContent=filtered.length+' из '+automationTriggers.length+' правил';
+ root.innerHTML='';
+ if(!filtered.length){root.append(makeNode('div','empty',automationTriggers.length?'По заданным условиям ничего не найдено.':'Триггеров пока нет. Создайте первое правило.'));return;}
+ filtered.forEach(t=>{
+  const row=makeNode('article','automation-trigger-item'+(editingTriggerId===t.id?' selected':''));row.tabIndex=0;row.setAttribute('role','button');row.setAttribute('aria-label','Редактировать '+t.title);
+  const copy=makeNode('div','automation-trigger-copy'),name=makeNode('strong','',t.title||'Без названия'),metaLine=makeNode('div','automation-trigger-badges');
+  metaLine.append(makeNode('span','automation-badge '+(t.event==='callback'?'callback':'message'),t.event==='callback'?'Callback-кнопка':'Сообщение'));
+  if(t.targetChatId)metaLine.append(makeNode('span','automation-badge ok','Адресат задан'));
+  else metaLine.append(makeNode('span','automation-badge warn','Нет адресата'));
+  const detail=makeNode('small','',t.event==='callback'?'Код: '+(t.callbackData||'не задан'):(t.contains?'Текст: «'+t.contains+'»':'Любой текст'));
+  const status=makeNode('span','automation-trigger-status '+(t.enabled===false?'off':(!t.targetChatId?'draft':'on')),t.enabled===false?(t.targetChatId?'Выключен':'Черновик'): 'Активен');
+  copy.append(name,metaLine,detail,status);
+  const actions=makeNode('div','automation-trigger-actions'),toggle=makeNode('button','automation-toggle'+(t.enabled===false?'':' on'),t.enabled===false?'Выкл.':'Вкл.'),del=makeNode('button','automation-delete','Удалить');
+  toggle.type=del.type='button';toggle.disabled=!String(t.targetChatId||'').trim();toggle.title=toggle.disabled?'Сначала укажите адресата':'Включить или выключить правило';
+  toggle.onclick=async e=>{e.stopPropagation();const old=t.enabled;t.enabled=t.enabled===false;if(!await saveAutomationTriggers()){t.enabled=old;return;}renderTriggerList();renderAutomationMacros();};
+  del.onclick=async e=>{e.stopPropagation();if(!confirm('Удалить триггер «'+t.title+'»?'))return;const old=automationTriggers.slice();automationTriggers=automationTriggers.filter(x=>x.id!==t.id);if(!await saveAutomationTriggers()){automationTriggers=old;return;}if(editingTriggerId===t.id)resetTriggerForm();renderTriggerList();renderMacroSelect();renderAutomationMacros();};
+  actions.append(toggle,del);row.append(copy,actions);
+  const choose=()=>editTrigger(t.id);row.onclick=choose;row.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose();}};
+  root.append(row);
+ });
+}
+function renderAutomationMacros(){
+ const root=$('automationMacroList');if(!root)return;
+ const count=$('automationMacroCount');if(count)count.textContent=String(macroItems.length);
+ root.innerHTML='';
+ if(!macroItems.length){root.append(makeNode('div','empty','Шаблонов пока нет. Создайте первый макрос в редакторе.'));return;}
+ macroItems.forEach(m=>{
+  const card=makeNode('article','automation-macro-card'),head=makeNode('div','automation-macro-card-head'),title=makeNode('strong','',m.title||'Без названия'),buttonCount=makeNode('span','',((m.buttons||[]).length)+' кнопок');
+  head.append(title,buttonCount);const body=makeNode('p','',m.text||'');
+  const footer=makeNode('div','automation-macro-card-foot'),tags=makeNode('div','automation-macro-tags');
+  (m.buttons||[]).forEach(b=>{const t=automationTriggers.find(x=>x.id===b.triggerId);tags.append(makeNode('span','automation-badge '+(t&&t.enabled!==false&&t.targetChatId?'ok':'warn'),b.text+' · '+(t?.title||'триггер не найден')));});
+  if(!(m.buttons||[]).length)tags.append(makeNode('span','automation-badge','Без кнопок действий'));
+  const edit=makeNode('button','btn secondary small','Редактировать');edit.type='button';edit.onclick=()=>openMacroEditor();footer.append(tags,edit);card.append(head,body,footer);root.append(card);
+ });
+}
+function initAutomationWorkspace(){
+ document.querySelectorAll('[data-automation-tab]').forEach(tab=>tab.addEventListener('click',()=>{
+  const target=tab.dataset.automationTab;
+  document.querySelectorAll('[data-automation-tab]').forEach(x=>x.classList.toggle('active',x===tab));
+  const triggers=$('automationTriggersPanel'),macros=$('automationMacrosPanel');
+  if(triggers){triggers.hidden=target!=='triggers';triggers.classList.toggle('active',target==='triggers');}
+  if(macros){macros.hidden=target!=='macros';macros.classList.toggle('active',target==='macros');}
+  if(target==='macros')renderAutomationMacros();
+ }));
+ const search=$('triggerSearch');if(search)search.addEventListener('input',renderTriggerList);
+ const filter=$('triggerStatusFilter');if(filter)filter.addEventListener('change',renderTriggerList);
+ const create=$('btnTriggerNew');if(create)create.onclick=()=>{resetTriggerForm();$('triggerTitle').focus();};
+ const open=$('automationOpenMacros');if(open)open.onclick=openMacroEditor;
+ document.querySelectorAll('[data-trigger-variable]').forEach(button=>button.addEventListener('click',()=>{
+  const field=$('triggerMessage'),value=button.dataset.triggerVariable||'';if(!field)return;
+  const start=field.selectionStart??field.value.length,end=field.selectionEnd??start;
+  field.setRangeText(value,start,end,'end');field.focus();
+ }));
 }
 async function createTrigger(){
  const title=$('triggerTitle').value.trim(),event=$('triggerEvent').value,targetChatId=$('triggerTargetChatId').value.trim(),message=$('triggerMessage').value.trim(),callbackData=$('triggerCallbackData').value.trim();
@@ -510,7 +586,7 @@ async function createTrigger(){
  const id=editingTriggerId||'tr_'+Date.now().toString(36),previous=automationTriggers.find(x=>x.id===id),updated={...(previous||{}),id,title,event,chatId:$('triggerChatId').value.trim(),contains:event==='message'?$('triggerContains').value.trim():'',callbackData:event==='callback'?(callbackData||'trigger:'+id):'',targetChatId,message,enabled:!!targetChatId&&(previous?previous.enabled!==false:true),sample:false};
  if(previous){const i=automationTriggers.findIndex(x=>x.id===id);automationTriggers[i]=updated;}else automationTriggers.push(updated);
  if(!await saveAutomationTriggers()){if(previous){automationTriggers[automationTriggers.findIndex(x=>x.id===id)]=previous;}else automationTriggers=automationTriggers.filter(x=>x.id!==id);return;}
- resetTriggerForm();renderTriggerList();renderMacroSelect();log((previous?'Обновлён':'Создан')+' триггер «'+title+'»'+(targetChatId?'':' — сохранён как черновик, укажите адресата для включения'),'success');
+ resetTriggerForm();renderTriggerList();renderMacroSelect();renderAutomationMacros();log((previous?'Обновлён':'Создан')+' триггер «'+title+'»'+(targetChatId?'':' — сохранён как черновик, укажите адресата для включения'),'success');
 }
 function assistantSay(text,kind='assistant',actions=[]){
  const root=$('assistantThread');if(!root)return;const item=makeNode('article','assistant-message '+kind),name=makeNode('strong','',kind==='user'?'Вы':'Помощник'),body=makeNode('p','',text);item.append(name,body);
@@ -544,7 +620,7 @@ function initExtendedFeatures(){
  const create=$('btnWorkspaceCreate');if(create)create.onclick=createWorkspace;
  const all=$('btnWorkspaceSelectAll');if(all)all.onclick=()=>{employees.forEach(e=>workspaceSelection.add(e.id));renderWorkspaceUI();};
  const event=$('triggerEvent');if(event)event.onchange=()=>{$('triggerContainsWrap').hidden=event.value!=='message';$('triggerCallbackWrap').hidden=event.value!=='callback';};
- const triggerSave=$('btnTriggerSave');if(triggerSave)triggerSave.onclick=createTrigger;const triggerCancel=$('btnTriggerCancel');if(triggerCancel)triggerCancel.onclick=resetTriggerForm;
+ initAutomationWorkspace();const triggerSave=$('btnTriggerSave');if(triggerSave)triggerSave.onclick=createTrigger;const triggerCancel=$('btnTriggerCancel');if(triggerCancel)triggerCancel.onclick=resetTriggerForm;
  const assistantButton=$('btnAssistantSend');if(assistantButton)assistantButton.onclick=assistantSend;
  const assistantInput=$('assistantInput');if(assistantInput)assistantInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();assistantSend();}});
  document.querySelectorAll('[data-assistant-action]').forEach(b=>b.onclick=()=>runAssistantAction(b.dataset.assistantAction));
