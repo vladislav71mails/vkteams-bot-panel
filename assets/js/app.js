@@ -338,7 +338,7 @@ async function executeTriggers(kind,p,chatId,user){
 }
 function resolveAssistantProfile(chatId,user){const emp=employees.find(x=>String(x.chatId)===String(chatId));const userId=String(user?.userId||user?.user_id||user?.id||emp?.userId||emp?.id||'');const department=String(emp?.group||'').trim().toLocaleLowerCase('ru');const rank={chat:4,user:3,department:2,tag:1};return (coordinatorConfig.profiles||[]).filter(p=>p.enabled!==false&&((p.scope==='chat'&&String(p.match)===String(chatId))||(p.scope==='user'&&String(p.match)===userId)||(p.scope==='department'&&String(p.match).trim().toLocaleLowerCase('ru')===department))).sort((a,b)=>(rank[b.scope]||0)-(rank[a.scope]||0))[0]||null;}
 async function respondScheduleButton(chatId,user,period){
- if(!shiftScheduleCache)await refreshShiftSchedule();
+ await refreshShiftSchedule();
  const userId=String(user?.userId||user?.user_id||user?.id||''),userName=profileName(user)||'';
  const norm=v=>String(v||'').toLocaleLowerCase('ru').replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/gi,' ').trim().replace(/\s+/g,' ');
  const employee=employees.find(e=>(e.chatId&&String(e.chatId)===String(chatId))||(userId&&(String(e.userId)===userId||String(e.chatId)===userId)))||employees.find(e=>userName&&norm(employeeFullName(e))===norm(userName));
@@ -352,7 +352,7 @@ async function respondScheduleButton(chatId,user,period){
  else end.setTime(start.getTime());
  const entries=(schedule.entries||[]).filter(x=>{const d=String(x.scheduleDate||'');return d>=dateKey(start)&&d<=dateKey(end)&&(String(x.employeeId)===String(employee.id)||norm(x.employeeName)===norm(employeeFullName(employee)));}).sort((a,b)=>a.scheduleDate.localeCompare(b.scheduleDate));
  if(!entries.length){await api('messages/sendText',{chatId,text:'В графике нет назначений для вас '+periodTitle+'. Если это ошибка, обратитесь к руководителю.'});return;}
- const lines=entries.map(x=>{const shift=(schedule.shiftTypes||[]).find(t=>t.code===x.shiftCode),time=shift?.time||[x.startsAt,x.endsAt].filter(Boolean).join('–');const status=x.status==='day_off'?'Выходной':x.status==='absence'?'Отсутствие':x.shiftCode;return dateKey(new Date(x.scheduleDate+'T00:00:00'))+' — '+status+(time?' · '+time:'')+(Number(x.hours)?' · '+Number(x.hours)+' ч':'');});
+ const lines=entries.map(x=>{const shift=(schedule.shiftTypes||[]).find(t=>t.code===x.shiftCode),time=shift?.time||[x.startsAt,x.endsAt].filter(Boolean).join('–');const status=x.status==='day_off'?'Выходной':x.status==='absence'?'Отсутствие':x.shiftCode,day=new Date(x.scheduleDate+'T00:00:00').toLocaleDateString('ru-RU',{weekday:'short',day:'numeric',month:'short'});return day+' — '+status+(time?' · '+time:'')+(Number(x.hours)?' · '+Number(x.hours)+' ч':'');});
  const total=entries.reduce((n,x)=>n+(Number(x.hours)||0),0);
  await api('messages/sendText',{chatId,text:'Ваш график '+periodTitle+':\n'+lines.join('\n')+'\nИтого: '+total+' ч.'});
 }
