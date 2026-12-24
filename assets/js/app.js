@@ -404,7 +404,7 @@ async function poll(){
   const item={direction:'incoming',chatId,text:textValue,from:sender,senderName:sender,senderId:userId,avatarUrl:avatar,chatTitle:record?.title||'',chatType:record?.type||'unknown',eventType:e.type||'',eventId:String(e.eventId||''),msgId:String(msg.msgId||msg.msg_id||p.msgId||''),timestamp:msg.timestamp?new Date(Number(msg.timestamp)>1e12?Number(msg.timestamp):Number(msg.timestamp)*1000).toISOString():new Date().toISOString()};
   const duplicate=(item.eventId&&conversationMessages.some(x=>x.eventId===item.eventId))||(item.msgId&&conversationMessages.some(x=>x.msgId===item.msgId));
   let triggered=0;
-  if(!duplicate){conversationMessages.push(item);await persistConversation(item);triggered=await executeTriggers('message',p,chatId,user);await processCoordinatorRules(item);}
+  if(!duplicate){conversationMessages.push(item);await persistConversation(item);triggered=await executeTriggers('message',p,chatId,user);await processCoordinatorRules(item);if(typeof processGroupTabulator==='function')await processGroupTabulator(item);}
   if(!activeChatId)selectConversation(chatId);else{renderConversationList();if(activeChatId===chatId)renderThread();}
   if(!duplicate&&record?.type==='private'&&!triggered){try{const handled=await respondShiftRequest(chatId,user,textValue);if(!handled)await respondAssistantInChat(chatId,textValue);}catch(e){log('Помощник не смог ответить: '+e.message,'error');}}
  }
