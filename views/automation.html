@@ -14,8 +14,8 @@
     <div class="automation-filter-row"><span id="triggerListMeta">Загрузка правил…</span><select id="triggerStatusFilter" aria-label="Фильтр по статусу"><option value="all">Все правила</option><option value="enabled">Включённые</option><option value="disabled">Выключенные</option><option value="draft">Без адресата</option></select></div>
     <div id="triggerList" class="trigger-list automation-trigger-list"><div class="empty">Загрузка триггеров…</div></div>
    </section>
-   <section class="automation-card automation-editor-card">
-    <div class="automation-editor-head"><div><h3 id="triggerEditorTitle">Новое правило</h3><p>Настройте условие срабатывания и действие бота</p></div><span class="automation-editor-state" id="triggerEditorState">Черновик</span></div>
+   <section class="automation-card automation-editor-card" hidden>
+    <div class="automation-editor-head"><div><h3 id="triggerEditorTitle">Новое правило</h3><p>Настройте условие срабатывания и действие бота</p></div><div class="automation-editor-head-actions"><span class="automation-editor-state" id="triggerEditorState">Черновик</span><button class="btn secondary small" id="btnTriggerEditorClose" type="button" aria-label="Закрыть редактор">Закрыть</button></div></div>
     <div class="automation-form">
      <div class="automation-field full"><label for="triggerTitle">Название правила</label><input id="triggerTitle" placeholder="Например, Запросить помощь"></div>
      <div class="automation-form-two">
