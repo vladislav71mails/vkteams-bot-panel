@@ -109,7 +109,7 @@ function messagesForChat(id){return conversationMessages.filter(x=>x.chatId===id
 function conversationTitle(id){const e=employees.find(x=>x.chatId===id);return e?displayEmployee(e):id;}
 let shiftScheduleCache=null;
 function localIsoDate(d=new Date()){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
-function todayShiftEmployees(){if(!shiftScheduleCache?.schedule)return [];const date=localIsoDate(),entries=shiftScheduleCache.schedule.entries||[];const mapped=entries.filter(x=>x.scheduleDate===date&&x.status==='working').map(x=>{const found=employees.find(e=>String(e.id)===String(x.employeeId))||employees.find(e=>empNorm(employeeFullName(e))===empNorm(x.employeeName));if(found)return found;const parts=String(x.employeeName||'').trim().split(/\s+/);return {id:x.employeeId||'schedule_'+empNorm(x.employeeName),surname:parts[0]||'',firstName:parts.slice(1).join(' '),group:x.role||'',chatId:'',scheduleName:x.employeeName};});return mapped.filter((e,i,a)=>a.findIndex(z=>z.id===e.id)===i);}
+function todayShiftEmployees(){if(!shiftScheduleCache?.schedule)return [];const date=localIsoDate(),entries=shiftScheduleCache.schedule.entries||[];const personKey=v=>empNorm(v).split(' ').sort().join(' '),mapped=entries.filter(x=>x.scheduleDate===date&&x.status==='working').map(x=>{const found=employees.find(e=>String(e.id)===String(x.employeeId))||employees.find(e=>personKey(employeeFullName(e))===personKey(x.employeeName));if(found)return found;const parts=String(x.employeeName||'').trim().split(/\s+/);return {id:x.employeeId||'schedule_'+empNorm(x.employeeName),surname:parts[0]||'',firstName:parts.slice(1).join(' '),group:x.role||'',chatId:'',scheduleName:x.employeeName};});return mapped.filter((e,i,a)=>a.findIndex(z=>z.id===e.id)===i);}
 async function refreshShiftSchedule(){try{shiftScheduleCache=await getJson('/api/schedule');}catch(e){shiftScheduleCache=null;log('Не удалось загрузить график смен: '+e.message,'error');}}
 function renderConversationList(){
  const root=$('dmConversations');if(!root)return;const q=empNorm($('conversationSearch')?.value||''),groups=new Map();
@@ -340,8 +340,8 @@ function resolveAssistantProfile(chatId,user){const emp=employees.find(x=>String
 async function respondScheduleButton(chatId,user,period){
  await refreshShiftSchedule();
  const userId=String(user?.userId||user?.user_id||user?.id||''),userName=profileName(user)||'';
- const norm=v=>String(v||'').toLocaleLowerCase('ru').replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/gi,' ').trim().replace(/\s+/g,' ');
- const employee=employees.find(e=>(e.chatId&&String(e.chatId)===String(chatId))||(userId&&(String(e.userId)===userId||String(e.chatId)===userId)))||employees.find(e=>userName&&norm(employeeFullName(e))===norm(userName));
+ const norm=v=>String(v||'').toLocaleLowerCase('ru').replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/gi,' ').trim().replace(/\s+/g,' '),personKey=v=>norm(v).split(' ').sort().join(' ');
+ const employee=employees.find(e=>(e.chatId&&String(e.chatId)===String(chatId))||(userId&&(String(e.userId)===userId||String(e.chatId)===userId)))||employees.find(e=>userName&&personKey(employeeFullName(e))===personKey(userName));
  if(!employee){await api('messages/sendText',{chatId,text:'Не удалось сопоставить ваш аккаунт со справочником сотрудников. Попросите руководителя указать ваш VK Teams ID в карточке.'});return;}
  const schedule=shiftScheduleCache?.schedule;if(!schedule){await api('messages/sendText',{chatId,text:'График пока не загружен. Уточните расписание у руководителя.'});return;}
  const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),now.getDate()),end=new Date(start);
@@ -350,7 +350,7 @@ async function respondScheduleButton(chatId,user,period){
  else if(period==='schedule_week'){const day=(start.getDay()+6)%7;start.setDate(start.getDate()-day);end.setTime(start.getTime());end.setDate(start.getDate()+6);}
  else if(period==='schedule_month'){start.setDate(1);end.setFullYear(start.getFullYear(),start.getMonth()+1,0);}
  else end.setTime(start.getTime());
- const entries=(schedule.entries||[]).filter(x=>{const d=String(x.scheduleDate||'');return d>=dateKey(start)&&d<=dateKey(end)&&(String(x.employeeId)===String(employee.id)||norm(x.employeeName)===norm(employeeFullName(employee)));}).sort((a,b)=>a.scheduleDate.localeCompare(b.scheduleDate));
+ const entries=(schedule.entries||[]).filter(x=>{const d=String(x.scheduleDate||'');return d>=dateKey(start)&&d<=dateKey(end)&&(String(x.employeeId)===String(employee.id)||personKey(x.employeeName)===personKey(employeeFullName(employee)));}).sort((a,b)=>a.scheduleDate.localeCompare(b.scheduleDate));
  if(!entries.length){await api('messages/sendText',{chatId,text:'В графике нет назначений для вас '+periodTitle+'. Если это ошибка, обратитесь к руководителю.'});return;}
  const lines=entries.map(x=>{const shift=(schedule.shiftTypes||[]).find(t=>t.code===x.shiftCode),time=shift?.time||[x.startsAt,x.endsAt].filter(Boolean).join('–');const status=x.status==='day_off'?'Выходной':x.status==='absence'?'Отсутствие':x.shiftCode,day=new Date(x.scheduleDate+'T00:00:00').toLocaleDateString('ru-RU',{weekday:'short',day:'numeric',month:'short'});return day+' — '+status+(time?' · '+time:'')+(Number(x.hours)?' · '+Number(x.hours)+' ч':'');});
  const total=entries.reduce((n,x)=>n+(Number(x.hours)||0),0);
