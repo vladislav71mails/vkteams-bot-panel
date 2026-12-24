@@ -271,14 +271,41 @@ function renderEmployeeSuggestions(){
  if(!matches.length){root.hidden=false;root.innerHTML='<div class="recipient-result"><strong>Не найдено</strong><span>Сотрудник появится здесь после первого сообщения боту или добавления в справочник.</span></div>';return;}
  root.hidden=false;matches.forEach(({e})=>{const b=makeNode('button','recipient-result'),name=makeNode('strong','',displayEmployee(e)),meta=makeNode('span','',[e.group,e.position,e.chatId].filter(Boolean).join(' · '));b.append(name,meta);b.onclick=()=>{selectConversation(e.chatId,e);$('dmEmployeeSearch').value='';root.hidden=true;};root.append(b);});
 }
+function employeeIdentityKey(value){return empNorm(value).split(' ').filter(Boolean).sort().join(' ');}
 async function hydrateProfile(chatId,userId,user){
  const id=String(chatId||userId||''),profileId=String(userId||id);if(!id||profileLookups.has(id))return;profileLookups.add(id);
  try{
   const d=await api('chats/getInfo',{chatId:id}),u={...user,...d},name=profileName(u),avatar=profileAvatar(u),record=chatRecord(chatId);
   if(record){if(name)record.title=name;if(avatar)record.avatarUrl=avatar;if(u.type)record.type=normalizedChatType(u.type);await saveKnownChats();}
-  const emp=employees.find(x=>x.chatId===chatId),first=u.firstName||u.first_name||name.split(' ')[0]||'',last=u.lastName||u.last_name||name.split(' ').slice(1).join(' ');
-  if(emp){if(first)emp.firstName=first;if(last)emp.surname=last;if(u.nick)emp.email=emp.email||u.nick;if(avatar)emp.avatarUrl=avatar;if(userId)emp.userId=userId;await saveEmployees();}
-  else if(name){employees.push({id:'vk_'+profileId,chatId,userId:profileId,surname:last,firstName:first||name,patronymic:'',position:'',group:'',email:u.nick||'',notes:'',avatarUrl:avatar});await saveEmployees();}
+  const first=u.firstName||u.first_name||name.split(' ')[0]||'',last=u.lastName||u.last_name||name.split(' ').slice(1).join(' '),key=employeeIdentityKey(name);
+  let emp=employees.find(x=>String(x.chatId||'')===id||String(x.userId||'')===profileId||String(x.messenger_user_id||'')===profileId);
+  // A schedule/import directory card is the canonical employee record. Attach VK Teams
+  // identifiers to it instead of creating a second card for the same full name.
+  const sameName=key?employees.filter(x=>x!==emp&&employeeIdentityKey(employeeFullName(x))===key):[];
+  const canonical=sameName.filter(x=>!String(x.id||'').startsWith('vk_'));
+  if(canonical.length===1){
+   const target=canonical[0];
+   if(emp&&emp!==target){
+    target.firstName=target.firstName||emp.firstName;target.surname=target.surname||emp.surname;target.patronymic=target.patronymic||emp.patronymic;
+    target.position=target.position||emp.position;target.group=target.group||emp.group;target.team=target.team||emp.team;target.department=target.department||emp.department;
+    target.role_label=target.role_label||emp.role_label;target.email=target.email||emp.email;target.notes=target.notes||emp.notes;
+    if(emp.avatarUrl)target.avatarUrl=target.avatarUrl||emp.avatarUrl;
+    employees=employees.filter(x=>x!==emp);
+   }
+   emp=target;
+  }else if(!emp&&canonical.length>1){
+   log('Профиль VK Teams «'+name+'» не привязан: в справочнике найдено несколько сотрудников с таким ФИО. Укажите ID вручную, чтобы избежать ошибочной привязки.','error');
+  }
+  if(emp){
+   // Keep the directory's spelling and organizational fields; only fill missing name parts.
+   if(first&&!emp.firstName)emp.firstName=first;if(last&&!emp.surname)emp.surname=last;
+   if(u.nick)emp.email=emp.email||u.nick;if(avatar)emp.avatarUrl=avatar;
+   emp.chatId=id;emp.userId=profileId;emp.messenger_user_id=emp.messenger_user_id||profileId;
+   await saveEmployees();
+  }else if(name&&canonical.length===0){
+   employees.push({id:'vk_'+profileId,chatId:id,userId:profileId,messenger_user_id:profileId,surname:last,firstName:first||name,patronymic:'',position:'',group:'',email:u.nick||'',notes:'',avatarUrl:avatar,source:'vk_teams'});
+   await saveEmployees();
+  }
   renderConversationList();if(activeChatId===chatId)renderThread();
  }catch(e){log('Не удалось обновить профиль VK Teams ('+id+'): '+e.message,'error');}
 }
