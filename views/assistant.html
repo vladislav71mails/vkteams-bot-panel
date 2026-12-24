@@ -1,8 +1,57 @@
 <section class="layout">
- <section class="card wide assistant-card">
-  <div class="head"><div class="iconbox"><svg class="icon"><use href="#bot"/></svg></div><div><h2>Помощник VK Teams Panel</h2><p>Напишите, что хотите сделать. Помощник подскажет раздел и предложит быстрые действия.</p></div></div>
-  <div id="assistantThread" class="assistant-thread"><div class="assistant-message assistant"><strong>Помощник</strong><p>Привет! Я помогу работать с диалогами, сменами, чатами и автоматизацией. Например: «покажи групповые чаты», «создай пространство смены» или «как настроить триггер?»</p><div class="assistant-actions"><button class="btn secondary small" data-assistant-action="chats">Показать чаты</button><button class="btn secondary small" data-assistant-action="workspace">Создать смену</button><button class="btn secondary small" data-assistant-action="automation">Настроить триггер</button></div></div></div>
-  <div class="assistant-composer"><input id="assistantInput" placeholder="Напишите помощнику…" autocomplete="off"><button class="btn" id="btnAssistantSend" type="button">Отправить</button></div>
-  <p class="hint">Сейчас это встроенный помощник с командами и действиями, работающий локально в панели. Он не отправляет ваши сообщения во внешний AI-сервис.</p>
+ <nav class="bot-settings-jump"><a href="#privateMenuSettings">Меню в ЛС</a><a href="#botCapabilities">Возможности</a><a href="#botProfiles">Правила чатов</a><a href="#botTables">Мини-таблицы</a><a href="#botRules">Автоматизация</a></nav>\n <section class="card wide assistant-card">
+  <div class="head"><div class="iconbox"><svg class="icon"><use href="#bot"/></svg></div><div><h2>Помощник бота</h2><p>Настройте меню личных сообщений, сценарии, правила для разных чатов и интеграции — без редактирования кода.</p></div></div>
+  <div id="assistantThread" class="assistant-thread"><div class="assistant-message assistant"><strong>Помощник бота</strong><p>Привет! Я помогу работать с диалогами, сменами, чатами и автоматизацией. Мои ответы и действия настраиваются ниже.</p><div class="assistant-actions"><button class="btn secondary small" data-assistant-action="chats">Показать чаты</button><button class="btn secondary small" data-assistant-action="workspace">Создать смену</button><button class="btn secondary small" data-assistant-action="automation">Настроить триггеры</button></div></div></div>
+  <div class="assistant-composer"><input id="assistantInput" placeholder="Напишите Помощнику бота…" autocomplete="off"><button class="btn" id="btnAssistantSend" type="button">Отправить</button></div>
+  <p class="hint">Свободный диалог с генеративной AI-моделью потребует отдельного подключения. Настройки сценариев и таблиц работают локально.</p>
+ </section>
+ <section class="card wide bot-menu-config" id="privateMenuSettings">
+  <div class="section-head"><div><h2>Меню бота в личных сообщениях</h2><p>Кнопки, которые бот отправляет в ЛС. Можно настроить ответ, ссылку, уведомление администратору и запись в таблицу.</p></div><button class="btn" id="btnPrivateMenuSave" type="button">Сохранить меню</button></div>
+  <div class="notice">Настройте действия кнопки в полях ниже. Ссылка отправляется сотруднику отдельным сообщением после callback-нажатия; уведомление и запись выполняются автоматически.</div>
+  <label class="menu-scope-picker">Редактировать меню для<select id="privateMenuProfile"><option value="">Всех сотрудников (по умолчанию)</option></select></label><div id="privateMenuList" class="private-menu-list"></div>
+  <div class="actions"><button class="btn secondary small" id="btnPrivateMenuAdd" type="button">＋ Добавить кнопку</button><button class="btn secondary small" id="btnPrivateMenuReset" type="button">Восстановить стандартное меню</button></div>
+ </section>\n <section class="card wide coordinator-config" id="botCapabilities">
+  <div class="section-head"><div><h2>Конструктор возможностей</h2><p>Определите, какие действия доступны Помощнику бота.</p></div><button class="btn" id="btnAssistantConfigSave">Сохранить настройки</button></div>
+  <div class="config-grid">
+   <label>Название возможности<input id="capTitle" placeholder="Например: регистрация заявки"></label>
+   <label>Команда / действие<input id="capAction" placeholder="Например: open_chats"></label>
+   <label class="span2">Описание для помощника<input id="capDescription" placeholder="Что делает возможность и когда её предлагать"></label>
+  </div>
+  <button class="btn secondary small" id="btnCapabilityAdd">+ Добавить возможность</button>
+  <div id="capabilityList" class="config-list"></div>
+ </section>
+ <section class="card wide coordinator-config" id="botProfiles">
+  <div class="section-head"><div><h2>Правила поведения по чатам и пользователям</h2><p>Отдельные приветствия и меню для конкретного чата, сотрудника или отдела.</p></div></div>
+  <div class="config-grid">
+   <label>Название профиля<input id="profileName" placeholder="Например: Поддержка склада"></label>
+   <label>Тип условия<select id="profileScope"><option value="chat">Chat ID</option><option value="user">VK Teams ID пользователя</option><option value="department">Отдел</option><option value="tag">Тег</option></select></label>
+   <label>Значение условия<input id="profileMatch" placeholder="ID чата / сотрудника / отдел / тег"></label>
+   <label>Стиль интерфейса<select id="profileStyle"><option value="default">Стандартный</option><option value="compact">Компактный</option><option value="support">Поддержка</option><option value="formal">Официальный</option></select></label>
+   <label class="span2">Приветствие и инструкция<input id="profileWelcome" placeholder="Текст, который будет использоваться в этом контексте"></label><label class="check-line span2"><input type="checkbox" id="profileOwnMenu"> Создать отдельное меню для этого профиля (копия общего меню)</label>
+  </div>
+  <button class="btn secondary small" id="btnProfileAdd">+ Добавить профиль</button>
+  <div id="profileList" class="config-list"></div>
+ </section>
+ <section class="card wide coordinator-config" id="botTables">
+  <div class="section-head"><div><h2>Данные и мини-таблицы</h2><p>Локальные таблицы для заявок, отметок и событий. Данные хранятся на компьютере, где запущен сервер панели.</p></div></div>
+  <div class="config-grid">
+   <label>Название таблицы<input id="tableName" placeholder="Например: Заявки на помощь"></label>
+   <label>Колонки через запятую<input id="tableColumns" placeholder="Сотрудник, Отдел, Тема, Комментарий"></label>
+  </div>
+  <button class="btn secondary small" id="btnTableAdd">+ Создать таблицу</button>
+  <div id="tableList" class="config-list"></div>
+ </section>
+ <section class="card wide coordinator-config" id="botRules">
+  <div class="section-head"><div><h2>Автоматическая запись по тегам</h2><p>Если в выбранном чате появляется сообщение с тегом, Помощник бота добавит строку в указанную мини-таблицу.</p></div></div>
+  <div class="config-grid">
+   <label>Название правила<input id="ruleTitle" placeholder="Новая заявка"></label>
+   <label>Тег<input id="ruleTag" placeholder="#заявка"></label>
+   <label>Chat ID (пусто — любой чат)<input id="ruleChatId" placeholder="ID нужного чата"></label>
+   <label>Таблица<select id="ruleTable"></select></label>
+  </div>
+  <label class="check-line"><input type="checkbox" id="ruleIncludeText" checked> Сохранять исходный текст сообщения</label>
+  <button class="btn secondary small" id="btnRuleAdd">+ Добавить правило</button>
+  <div id="ruleList" class="config-list"></div>
+  <p class="hint">Сейчас поддерживается запись в локальные мини-таблицы. Подключение Google Sheets предусмотрено как следующий адаптер; для него понадобятся OAuth-доступ или Apps Script Web App URL.</p>
  </section>
 </section>
