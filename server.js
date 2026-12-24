@@ -36,27 +36,71 @@ if(req.method==='POST'&&u.pathname==='/api/schedule/import'){try{
  const read=n=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null}),g=read('График'),sum=read('Сводка'),sr=read('Смены');
  const caption=String(g[1]?.[0]||''),match=caption.match(/(январ[ья]?|феврал[ья]?|март[а]?|апрел[ья]?|ма[йя]|июн[ья]?|июл[ья]?|август[а]?|сентябр[ья]?|октябр[ья]?|ноябр[ья]?|декабр[ья]?)[^0-9]*(20\d{2})/i);
  const months=['январ','феврал','март','апрел','май','июн','июл','август','сентябр','октябр','ноябр','декабр'];const mi=match?months.findIndex(x=>match[1].toLocaleLowerCase('ru').startsWith(x)):-1,year=match?Number(match[2]):new Date().getFullYear(),month=mi>=0?mi+1:0;
- const shiftTypes=[];for(let i=4;i<23&&i<sr.length;i++){const r=sr[i]||[],code=String(r[0]??'').trim();if(!code)continue;shiftTypes.push({code,name:String(r[1]||code).trim(),time:String(r[2]||'').trim(),hours:Number(r[3])||0,group:String(r[4]||'').trim(),isAbsence:['отп','Б'].includes(code),isDayOff:code==='—'});}
- if(!shiftTypes.length)return send(res,400,{ok:false,description:'Справочник смен пуст'});
- const map=new Map(shiftTypes.map(x=>[x.code,x])),employees=[],entries=[],warnings=[];
- for(let i=6;i<30;i++){const r=g[i]||[],fullName=String(r[0]||'').trim(),role=String(r[1]||'').trim();if(!fullName)continue;const id='schedule_'+fullName.toLocaleLowerCase('ru').replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/gi,'_');employees.push({id,fullName,role,source:'excel'});for(let d=0;d<31;d++){const raw=r[d+2];if(raw===null||raw===undefined||String(raw).trim()==='')continue;const code=String(raw).trim(),date=month?year+'-'+String(month).padStart(2,'0')+'-'+String(d+1).padStart(2,'0'):'';if(['—','–','-'].includes(code)){entries.push({id:id+'_'+d,employeeId:id,employeeName:fullName,role,scheduleDate:date,shiftCode:'—',hours:0,status:'day_off',source:'import'});continue;}const sh=map.get(code);if(!sh){warnings.push('Неизвестный код «'+code+'»: '+fullName+', '+(d+1)+' число');continue;}const times=sh.time.split(/[–—-]/).map(x=>x.trim());entries.push({id:id+'_'+d,employeeId:id,employeeName:fullName,role,scheduleDate:date,shiftCode:code,hours:sh.hours,status:sh.isAbsence?'absence':'working',startsAt:times[0]||'',endsAt:times[1]||'',source:'import'});}}
- const coverage=[];for(let i=33;i<=63;i++){const r=sum[i]||[];if(r.some(x=>x!==null&&x!==''))coverage.push({day:i-32,values:r.map(x=>x===null?'':String(x)),status:String(r[11]||'')});}
+ const normalizeText=v=>String(v??'').toLocaleLowerCase('ru').replace(/ё/g,'е').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zа-я0-9]+/gi,' ').trim().replace(/\s+/g,' ');
+ const teamFrom=v=>{const x=normalizeText(v);if(/tech leads|tech lead|тех лид/.test(x))return 'tech_leads';if(/management|менеджмент|руководств/.test(x))return 'management';if(/2 line|2 линия|вторая линия/.test(x))return 'line_2';if(/1 line|1 линия|первая линия|hard|mid|easy|start|2 2/.test(x))return 'line_1';return '';};
+ const teamLabel={line_1:'1 линия',line_2:'2 линия',management:'Management',tech_leads:'Tech leads'};
+ const teamFromLabel=t=>({line_1:'1 линия',line_2:'2 линия',management:'Management',tech_leads:'Tech leads'}[t]||'1 линия');
+ const shiftTypes=[];for(const sheetName of wb.SheetNames){const rows=read(sheetName);let header=-1;for(let i=0;i<Math.min(rows.length,12);i++){const cells=(rows[i]||[]).map(normalizeText);if(cells.some(x=>x==='код')&&cells.some(x=>x.includes('назван'))){header=i;break;}}if(header<0)continue;for(let i=header+1;i<rows.length;i++){const r=rows[i]||[],code=String(r[0]??'').trim();if(!code)continue;if(normalizeText(code).startsWith('как читать'))break;const item={code,name:String(r[1]||code).trim(),time:String(r[2]||'').trim(),hours:Number(r[3])||0,group:String(r[4]||'').trim(),isAbsence:/^(отп|б)$/i.test(code),isDayOff:['—','–','-'].includes(code)};if(!shiftTypes.some(x=>x.code===item.code))shiftTypes.push(item);}}
+ if(!shiftTypes.length)return send(res,400,{ok:false,description:'Не найден справочник смен: требуется таблица с колонками «Код» и «Название»'});
+ const shiftMap=new Map(shiftTypes.map(x=>[x.code,x])),employees=[],entries=[],warnings=[],teamStats={line_1:{detected:0,created:0,updated:0,skipped:0,warnings:[]},line_2:{detected:0,created:0,updated:0,skipped:0,warnings:[]},management:{detected:0,created:0,updated:0,skipped:0,warnings:[]},tech_leads:{detected:0,created:0,updated:0,skipped:0,warnings:[]}};
+ const seenEmployees=new Map(),daysInMonth=month?new Date(year,month,0).getDate():31;
+ const makeId=name=>'schedule_'+normalizeText(name).replace(/ /g,'_');
+ const isName=v=>{const s=String(v||'').trim();return s.length>3&&s.split(/\s+/).length>=2&&!/^(итого|покрытие|смены|часы|переработки|сотрудник|фио|дата|день недели)/i.test(s);};
+ const dateHeader=(r)=>{const a=r||[],first=normalizeText(a[0]),second=normalizeText(a[1]);if(!/(сотрудник|фио|фамилия)/.test(first)||!/(роль|должност|грейд)/.test(second))return null;const cols=[];for(let c=2;c<a.length;c++){const n=Number(a[c]);if(Number.isInteger(n)&&n>=1&&n<=31)cols.push({col:c,day:n});}return cols.length?cols:null;};
+ const summarySheetName=wb.SheetNames.find(n=>normalizeText(n)==='сводка');
+ const candidateSheets=wb.SheetNames.filter(n=>normalizeText(n)!=='смены');
+ for(const sheetName of candidateSheets){
+  const rows=read(sheetName);let activeTeam=teamFrom(sheetName)||'line_1',dateCols=null,headerSeen=false;
+  for(let i=0;i<rows.length;i++){
+   const r=rows[i]||[],first=String(r[0]??'').trim(),firstNorm=normalizeText(first);
+   const markerTeam=teamFrom(first);if(markerTeam&&(/линия|management|tech leads|line/.test(firstNorm)||/сотрудник/.test(firstNorm))){activeTeam=markerTeam;if(!dateCols)continue;}
+   const foundHeader=dateHeader(r);if(foundHeader){dateCols=foundHeader;headerSeen=true;continue;}
+   if(!first)continue;
+   if(/^(итого|покрытие|часы|переработки|смены по|дата$|день недели)/i.test(firstNorm))continue;
+   if(!isName(first))continue;
+   const role=String(r[1]??'').trim(),rowTeam=teamFrom(role)||activeTeam||'line_1';
+   // Summary tables may contain all staff but no day matrix; use them only as directory fallback.
+   const hasMatrix=!!(dateCols&&dateCols.some(x=>x.col<r.length&&r[x.col]!==null&&r[x.col]!==undefined&&String(r[x.col]).trim()!==''));
+   const parts=first.split(/\s+/).filter(Boolean);if(parts.length<2){teamStats[rowTeam].skipped++;teamStats[rowTeam].warnings.push('Не удалось разобрать ФИО: '+first);continue;}
+   const surname=parts[0],firstName=parts[1],patronymic=parts.slice(2).join(' '),key=normalizeText(first);
+   let item=seenEmployees.get(key);
+   if(!item){item={id:makeId(first),fullName:first,role,role_label:role,team:rowTeam,department:teamFromLabel(rowTeam),has_shift_matrix:false,status:'not_scheduled',source:'excel'};seenEmployees.set(key,item);employees.push(item);teamStats[rowTeam].detected++;teamStats[rowTeam].created++;}
+   else{teamStats[rowTeam].detected++;if(!item.has_shift_matrix&&hasMatrix){item.team=rowTeam;item.department=teamFromLabel(rowTeam);item.role=role||item.role;item.role_label=role||item.role_label;}}
+   if(!item.role&&role){item.role=role;item.role_label=role;}
+   if(hasMatrix&&!item.has_shift_matrix){item.has_shift_matrix=true;item.status='scheduled';}
+   if(hasMatrix){
+    for(const dc of dateCols){if(dc.day>daysInMonth)continue;const raw=r[dc.col];if(raw===null||raw===undefined||String(raw).trim()==='')continue;const code=String(raw).trim(),date=month?year+'-'+String(month).padStart(2,'0')+'-'+String(dc.day).padStart(2,'0'):'';
+     if(['—','–','-'].includes(code)){entries.push({id:item.id+'_'+dc.day,employeeId:item.id,employeeName:item.fullName,role:item.role,team:item.team,department:item.department,scheduleDate:date,shiftCode:'—',hours:0,status:'day_off',source:'import'});continue;}
+     const sh=shiftMap.get(code);if(!sh){const warning='Неизвестный код «'+code+'»: '+item.fullName+', '+dc.day+' число ('+teamLabel[item.team]+')';warnings.push(warning);teamStats[item.team].warnings.push(warning);continue;}
+     const times=sh.time.split(/[–—-]/).map(x=>x.trim());entries.push({id:item.id+'_'+dc.day,employeeId:item.id,employeeName:item.fullName,role:item.role,team:item.team,department:item.department,scheduleDate:date,shiftCode:code,hours:sh.hours,status:sh.isAbsence?'absence':'working',startsAt:times[0]||'',endsAt:times[1]||'',source:'import'});
+    }
+   }
+  }
+ }
+ // Сводка — дополнительный источник карточек, но строки итогов/покрытия никогда не считаются сотрудниками.
+ const summaryRows=summarySheetName?read(summarySheetName):[];
+ if(summaryRows.length){let summaryTeam='line_1';for(const r of summaryRows){const first=String((r||[])[0]??'').trim(),n=normalizeText(first);const t=teamFrom(first);if(t)summaryTeam=t;if(!isName(first)||/^(итого|покрытие)/.test(n))continue;const role=String(r[1]??'').trim(),team=teamFrom(role)||summaryTeam,key=normalizeText(first);if(!seenEmployees.has(key)){const parts=first.split(/\s+/).filter(Boolean);if(parts.length<2)continue;const item={id:makeId(first),fullName:first,role,role_label:role,team,department:teamFromLabel(team),has_shift_matrix:false,status:'not_scheduled',source:'summary'};seenEmployees.set(key,item);employees.push(item);teamStats[team].detected++;teamStats[team].created++;}}}
+ const coverage=[];if(summaryRows.length){const marker=summaryRows.findIndex(r=>normalizeText(r?.[0]).startsWith('покрытие по дням'));if(marker>=0){for(let i=marker+2;i<summaryRows.length;i++){const r=summaryRows[i]||[],day=Number(r[0]);if(!Number.isInteger(day)||day<1||day>31)break;coverage.push({day,values:r.map(x=>x===null?'':String(x)),status:String(r[11]||'')});}}}
+ if(!employees.length)return send(res,400,{ok:false,description:'Не удалось найти сотрудников. Ожидается заголовок «Сотрудник» + «Роль» и строки с ФИО.'});
+ const importReport={teams:teamStats,totals:{detected:employees.length,created:employees.length,updated:0,skipped:Object.values(teamStats).reduce((n,x)=>n+x.skipped,0),warnings:warnings.length},sheetsScanned:candidateSheets,at:new Date().toISOString()};
  const previous=scheduleStore(),manual=previous.entries.filter(x=>['manual','approved_request'].includes(x.source)),overwrite=b.overwriteManual===true,normScheduleName=v=>String(v||'').toLocaleLowerCase('ru').replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/gi,' ').trim().replace(/\s+/g,' '),keyScheduleName=v=>normScheduleName(v).split(' ').sort().join(' ');if(!overwrite)for(const m of manual){const latest=entries.find(e=>e.scheduleDate===m.scheduleDate&&(e.employeeId===m.employeeId||keyScheduleName(e.employeeName)===keyScheduleName(m.employeeName)));if(latest)m.replaces=latest;}const finalEntries=overwrite?entries:entries.filter(e=>!manual.some(m=>m.scheduleDate===e.scheduleDate&&(m.employeeId===e.employeeId||normScheduleName(m.employeeName)===normScheduleName(e.employeeName)))).concat(manual);
- const totalHours=finalEntries.reduce((n,x)=>n+(Number(x.hours)||0),0),schedule={month:month?year+'-'+String(month).padStart(2,'0'):'',employees,shiftTypes,entries:finalEntries,coverage,sourceFile:String(b.fileName||'График.xlsx').slice(0,240),updatedAt:new Date().toISOString(),totals:{employees:employees.length,assignments:finalEntries.length,workingShifts:finalEntries.filter(x=>x.status==='working').length,hours:totalHours},warnings};
+ const totalHours=finalEntries.reduce((n,x)=>n+(Number(x.hours)||0),0),schedule={month:month?year+'-'+String(month).padStart(2,'0'):'',employees,shiftTypes,entries:finalEntries,coverage,importReport,sourceFile:String(b.fileName||'График.xlsx').slice(0,240),updatedAt:new Date().toISOString(),totals:{employees:employees.length,scheduledEmployees:employees.filter(x=>x.has_shift_matrix).length,notScheduledEmployees:employees.filter(x=>!x.has_shift_matrix).length,assignments:finalEntries.length,workingShifts:finalEntries.filter(x=>x.status==='working').length,hours:totalHours},warnings};
  if(b.preview===true)return send(res,200,{ok:true,schedule,warningCount:warnings.length,preview:true});
-// Синхронизируем сотрудников из Excel в общую адресную книгу, не затирая ручные данные.
+// Синхронизируем расширенные карточки сотрудников, сохраняя мессенджер-ID, заявки и ручные поля.
 let directory=[];try{const raw=JSON.parse(fs.readFileSync(EMPLOYEES_FILE,'utf8'));directory=Array.isArray(raw.employees)?raw.employees:[];}catch{}
-const normName=v=>String(v||'').toLocaleLowerCase('ru').replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/gi,' ').trim().replace(/\s+/g,' ');
-let synced=0;
+const normalizeDirectory=v=>String(v||'').toLocaleLowerCase('ru').replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/gi,' ').trim().replace(/\s+/g,' ');
+let synced=0,created=0,updated=0;
 for(const item of employees){
- const parts=String(item.fullName||'').trim().split(/\s+/).filter(Boolean),surname=parts[0]||'',firstName=parts[1]||'',patronymic=parts.slice(2).join(' '),key=normName(item.fullName);
- let target=directory.find(x=>normName([x.surname,x.firstName,x.patronymic].join(' '))===key)||directory.find(x=>{const current=normName([x.surname,x.firstName].join(' ')),incoming=normName(parts.slice(0,2).join(' '));return current&&incoming&&current===incoming;});
- if(!target){target={id:item.id,surname,firstName,patronymic,position:item.role||'',group:'',chatId:'',userId:'',avatarUrl:'',email:'',notes:'',source:'schedule_import'};directory.push(target);}
- else{if(!target.surname)target.surname=surname;if(!target.firstName)target.firstName=firstName;if(!target.patronymic)target.patronymic=patronymic;if(!target.position&&item.role)target.position=item.role;if(!target.source)target.source='schedule_import';}
+ const parts=String(item.fullName||'').trim().split(/\s+/).filter(Boolean),surname=parts[0]||'',firstName=parts[1]||'',patronymic=parts.slice(2).join(' '),key=normalizeDirectory(item.fullName);
+ const matches=directory.filter(x=>normalizeDirectory([x.surname,x.firstName,x.patronymic].join(' '))===key);
+ let target=matches.length===1?matches[0]:null;
+ if(!target&&matches.length>1){const warning='Неоднозначное совпадение ФИО в справочнике: '+item.fullName+' ('+matches.length+' карточки). Автоматическая привязка пропущена.';warnings.push(warning);teamStats[item.team].warnings.push(warning);teamStats[item.team].skipped++;continue;}
+ if(!target){target={id:item.id,surname,firstName,patronymic,position:item.role||'',group:teamLabel[item.team]||'',team:item.team,department:item.department,role_label:item.role_label||item.role||'',has_shift_matrix:!!item.has_shift_matrix,chatId:'',userId:'',messenger_user_id:'',avatarUrl:'',email:'',notes:'',source:'schedule_import'};directory.push(target);created++;teamStats[item.team].created++;}
+ else{target.surname=target.surname||surname;target.firstName=target.firstName||firstName;target.patronymic=target.patronymic||patronymic;target.position=item.role||target.position||'';target.group=target.group||teamLabel[item.team]||'';target.team=item.team;target.department=item.department;target.role_label=item.role_label||item.role||target.role_label||'';target.has_shift_matrix=!!item.has_shift_matrix;target.source=target.source||'schedule_import';updated++;teamStats[item.team].updated++;}
+ // Never replace an existing chatId/userId/messenger_user_id or locally approved data.
  synced++;
 }
-writeJsonFile(EMPLOYEES_FILE,{employees:directory});
-writeJsonFile(SCHEDULE_FILE,schedule);const imports=readStore(SCHEDULE_IMPORTS_FILE,'imports');imports.push({id:'import_'+Date.now().toString(36),fileName:schedule.sourceFile,month:schedule.month,employees:employees.length,assignments:entries.length,warnings:warnings.length,at:schedule.updatedAt});writeStore(SCHEDULE_IMPORTS_FILE,'imports',imports.slice(-100));scheduleAudit('import','Импортирован '+schedule.sourceFile+' · '+employees.length+' сотрудников · '+entries.length+' назначений');return send(res,200,{ok:true,schedule,warningCount:warnings.length});
+writeJsonFile(SCHEDULE_FILE,schedule);const imports=readStore(SCHEDULE_IMPORTS_FILE,'imports');imports.push({id:'import_'+Date.now().toString(36),fileName:schedule.sourceFile,month:schedule.month,employees:employees.length,assignments:entries.length,warnings:warnings.length,at:schedule.updatedAt});writeStore(SCHEDULE_IMPORTS_FILE,'imports',imports.slice(-100));scheduleAudit('import','Импортирован '+schedule.sourceFile+' · '+employees.length+' сотрудников · '+entries.length+' назначений · 2 линия '+teamStats.line_2.detected+', Management '+teamStats.management.detected+', Tech leads '+teamStats.tech_leads.detected);return send(res,200,{ok:true,schedule,warningCount:warnings.length});
  }catch(e){return send(res,400,{ok:false,description:'Ошибка импорта Excel: '+e.message});}}
 if(req.method==='POST'&&u.pathname==='/api/schedule/entries'){try{
  const b=await body(req),schedule=scheduleStore(),directory=(()=>{try{const x=JSON.parse(fs.readFileSync(EMPLOYEES_FILE,'utf8'));return Array.isArray(x.employees)?x.employees:[];}catch{return [];}})();
