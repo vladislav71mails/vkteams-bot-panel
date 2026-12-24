@@ -53,7 +53,7 @@ if(req.method==='POST'&&u.pathname==='/api/schedule/import'){try{
   const rows=read(sheetName);let activeTeam=teamFrom(sheetName)||'line_1',dateCols=null,headerSeen=false;
   for(let i=0;i<rows.length;i++){
    const r=rows[i]||[],first=String(r[0]??'').trim(),firstNorm=normalizeText(first);
-   const markerTeam=teamFrom(first);if(markerTeam&&(/линия|management|tech leads|line/.test(firstNorm)||/сотрудник/.test(firstNorm))){activeTeam=markerTeam;if(!dateCols)continue;}
+   const markerTeam=teamFrom(first);if(markerTeam&&(/линия|management|tech leads|line/.test(firstNorm)||/сотрудник/.test(firstNorm))){activeTeam=markerTeam;continue;}
    const foundHeader=dateHeader(r);if(foundHeader){dateCols=foundHeader;headerSeen=true;continue;}
    if(!first)continue;
    if(/^(итого|покрытие|часы|переработки|смены по|дата$|день недели)/i.test(firstNorm))continue;
