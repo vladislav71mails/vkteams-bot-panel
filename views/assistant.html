@@ -1,11 +1,5 @@
 <section class="layout">
- <nav class="bot-settings-jump"><a href="#botProfiles">Пользователи и чаты</a><a href="#privateMenuSettings">Конструктор меню</a><a href="#botTables">Таблицы</a><a href="#groupTabulator">Табель из чата</a><a href="#botRules">Автоматизация</a></nav>\n <section class="card wide bot-menu-config" id="privateMenuSettings">
-  <div class="section-head"><div><h2>Меню бота в личных сообщениях</h2><p>Создавайте разделы с вложенными кнопками и последовательности действий: ответ, ссылка, уведомление и запись в таблицу.</p></div><button class="btn" id="btnPrivateMenuSave" type="button">Сохранить меню</button></div>
-  <div class="notice">Выберите «Общее меню» или созданный профиль сотрудника/чата. Выбор профиля включает его персональное меню — изначально это копия общего. Для вложенности добавьте кнопку типа «Открыть вложенный раздел», затем добавьте в него дочерние кнопки. Не забудьте сохранить изменения.</div>
-  <label class="menu-scope-picker">Редактировать меню для<select id="privateMenuProfile"><option value="">Общее меню · все остальные</option></select></label><div id="privateMenuList" class="private-menu-list"></div>
-  <div class="actions"><button class="btn secondary small" id="btnPrivateMenuAdd" type="button">＋ Добавить кнопку</button><button class="btn secondary small" id="btnPrivateMenuReset" type="button">Восстановить стандартное меню</button></div>
- </section>\n <div id="capabilityList" hidden></div>
- <section class="card wide coordinator-config" id="botProfiles">
+ <nav class="bot-settings-jump"><a href="#botProfiles">Пользователи и чаты</a><a href="#privateMenuSettings">Конструктор меню</a><a href="#botTables">Таблицы</a><a href="#groupTabulator">Табель из чата</a><a href="#botRules">Автоматизация</a></nav>\n <section class="card wide coordinator-config" id="botProfiles">
   <div class="section-head"><div><h2>Пользователи и чаты</h2><p>Здесь задаётся, кому показывать отдельное меню. Создайте профиль по VK Teams ID сотрудника, Chat ID или названию отдела. Затем выберите профиль в конструкторе меню ниже.</p></div></div>
   <div class="config-grid">
    <label>Название профиля<input id="profileName" placeholder="Например: Инженеры второй линии"></label>
@@ -18,6 +12,12 @@
   <button class="btn" id="btnProfileAdd" type="button">Создать профиль</button>
   <div id="profileList" class="config-list"></div>
  </section>
+ <section class="card wide bot-menu-config" id="privateMenuSettings">
+  <div class="section-head"><div><h2>Меню бота в личных сообщениях</h2><p>Создавайте разделы с вложенными кнопками и последовательности действий: ответ, ссылка, уведомление и запись в таблицу.</p></div><button class="btn" id="btnPrivateMenuSave" type="button">Сохранить меню</button></div>
+  <div class="notice">Выберите «Общее меню» или созданный профиль сотрудника/чата. Выбор профиля включает его персональное меню — изначально это копия общего. Для вложенности добавьте кнопку типа «Открыть вложенный раздел», затем добавьте в него дочерние кнопки. Не забудьте сохранить изменения.</div>
+  <label class="menu-scope-picker">Редактировать меню для<select id="privateMenuProfile"><option value="">Общее меню · все остальные</option></select></label><div id="privateMenuList" class="private-menu-list"></div>
+  <div class="actions"><button class="btn secondary small" id="btnPrivateMenuAdd" type="button">＋ Добавить кнопку</button><button class="btn secondary small" id="btnPrivateMenuReset" type="button">Восстановить стандартное меню</button></div>
+ </section>\n <div id="capabilityList" hidden></div>
  <section class="card wide coordinator-config" id="botTables">
   <div class="section-head"><div><h2>Локальные таблицы для сценариев</h2><p>Создавайте таблицы, куда сценарии записывают ответы и нажатия кнопок. Данные хранятся на компьютере с запущенной панелью; это не Google Sheets.</p></div></div>
   <div class="config-grid">
